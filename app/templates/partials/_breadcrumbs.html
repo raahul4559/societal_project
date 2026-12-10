@@ -1,0 +1,18 @@
+{% set breadcrumb_items = breadcrumbs|default([{"label": page_title|default("Dashboard"), "href": none}]) %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li>
+      <a href="/" aria-label="Home"><i class="bi bi-house-door" aria-hidden="true"></i></a>
+    </li>
+    {% for item in breadcrumb_items %}
+      <li aria-hidden="true"><i class="bi bi-chevron-right"></i></li>
+      <li>
+        {% if item.href and not loop.last %}
+          <a href="{{ item.href }}">{{ item.label }}</a>
+        {% else %}
+          <span aria-current="page">{{ item.label }}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</nav>

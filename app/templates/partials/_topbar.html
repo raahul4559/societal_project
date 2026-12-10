@@ -1,0 +1,55 @@
+<header class="topbar">
+  <div class="topbar-leading">
+    <button class="icon-button mobile-menu-button"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-controls="app-sidebar"
+            aria-expanded="false"
+            data-sidebar-toggle>
+      <i class="bi bi-list" aria-hidden="true"></i>
+    </button>
+    <div class="topbar-context">
+      <span class="topbar-kicker">TREE TRACKING PLATFORM</span>
+      <span class="topbar-location">
+        <i class="bi bi-geo-alt" aria-hidden="true"></i>
+        {{ organization_name|default("City Operations") }}
+      </span>
+    </div>
+  </div>
+
+  <div class="topbar-actions">
+    <div class="notification-wrap">
+      <button class="icon-button notification-button"
+              type="button"
+              aria-label="Notifications"
+              aria-controls="notification-panel"
+              aria-expanded="false"
+              data-notification-toggle>
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        {% if notification_count|default(0) %}
+          <span class="notification-dot" aria-hidden="true"></span>
+        {% endif %}
+      </button>
+      <section class="notification-panel" id="notification-panel" aria-label="Notifications" hidden>
+        <div class="notification-panel-heading">
+          <h2>Notifications</h2>
+          {% if notification_count|default(0) %}
+            <span>{{ notification_count }} new</span>
+          {% endif %}
+        </div>
+        <p class="notification-empty">You’re all caught up. New updates will appear here.</p>
+      </section>
+    </div>
+    <span class="topbar-divider" aria-hidden="true"></span>
+    <a class="profile-link" href="/settings" aria-label="Account settings">
+      <span class="profile-avatar" aria-hidden="true">{{ (current_user.display_name|default("TreeTrack User", true))[:1]|upper }}</span>
+      <span class="profile-copy">
+        <span class="profile-name">{{ current_user.display_name|default("TreeTrack User", true) }}</span>
+        <span class="profile-role">
+          {{ "Administrator" if current_user.is_authenticated else "Workspace profile" }}
+        </span>
+      </span>
+      <i class="bi bi-chevron-down profile-chevron" aria-hidden="true"></i>
+    </a>
+  </div>
+</header>

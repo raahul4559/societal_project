@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% set active_page = "dashboard" %}
+{% set page_title = "Dashboard" %}
+{% set page_eyebrow = "OVERVIEW" %}
+{% set page_description = "A clear view of your urban forest, all in one place." %}
+
+{% block title %}Dashboard | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="welcome-banner" aria-labelledby="welcome-title">
+    <div class="welcome-content">
+      <span class="welcome-label"><i class="bi bi-sun" aria-hidden="true"></i> YOUR CITY CANOPY</span>
+      <h2 id="welcome-title">Every tree tells a story.</h2>
+      <p>Keep track of the trees in your care, explore your green spaces, and make informed decisions for a healthier urban forest.</p>
+      <a class="button button-light" href="/trees">
+        Explore tree inventory <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+      </a>
+    </div>
+    <div class="welcome-art" aria-hidden="true">
+      <span class="canopy canopy-back"></span>
+      <span class="canopy canopy-mid"></span>
+      <span class="canopy canopy-front"></span>
+      <span class="canopy-trunk"></span>
+      <span class="canopy-ground"></span>
+    </div>
+  </section>
+
+  <section class="section-block" aria-labelledby="snapshot-heading">
+    <div class="section-heading">
+      <div>
+        <h2 id="snapshot-heading">Your forest at a glance</h2>
+        <p>Key figures from your tree inventory</p>
+      </div>
+      <a class="text-link" href="/reports">View reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="metric-grid">
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+          <span class="metric-trend"><i class="bi bi-activity" aria-hidden="true"></i> Inventory</span>
+        </div>
+        <p class="metric-label">Trees recorded</p>
+        <p class="metric-value">{{ (dashboard_stats|default({})).tree_count|default("—") }}</p>
+        <p class="metric-footnote">Across all managed areas</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+          <span class="metric-trend"><i class="bi bi-collection" aria-hidden="true"></i> Diversity</span>
+        </div>
+        <p class="metric-label">Species tracked</p>
+        <p class="metric-value">{{ (dashboard_stats|default({})).species_count|default("—") }}</p>
+        <p class="metric-footnote">In your species catalog</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+          <span class="metric-trend"><i class="bi bi-map" aria-hidden="true"></i> Coverage</span>
+        </div>
+        <p class="metric-label">Managed areas</p>
+        <p class="metric-value">{{ (dashboard_stats|default({})).area_count|default("—") }}</p>
+        <p class="metric-footnote">Connected to your inventory</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-blue"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></span>
+          <span class="metric-trend"><i class="bi bi-calendar3" aria-hidden="true"></i> Monitoring</span>
+        </div>
+        <p class="metric-label">Recent observations</p>
+        <p class="metric-value">{{ (dashboard_stats|default({})).observation_count|default("—") }}</p>
+        <p class="metric-footnote">Tree health and field notes</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block dashboard-lower" aria-label="Explore TreeTrack">
+    <article class="surface-card map-preview-card">
+      <div class="section-heading">
+        <div>
+          <h2>Explore your canopy</h2>
+          <p>See how your managed trees are distributed</p>
+        </div>
+        <a class="icon-link" href="/map" aria-label="Open interactive map"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+      </div>
+      <a class="map-placeholder" href="/map">
+        <span class="map-placeholder-grid" aria-hidden="true"></span>
+        <span class="map-pin map-pin-one" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+        <span class="map-pin map-pin-two" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+        <span class="map-pin map-pin-three" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+        <span class="map-preview-label"><i class="bi bi-map" aria-hidden="true"></i> Open interactive map</span>
+      </a>
+    </article>
+
+    <article class="surface-card activity-card">
+      <div class="section-heading">
+        <div>
+          <h2>Recent activity</h2>
+          <p>Latest updates from your team</p>
+        </div>
+        <span class="activity-period">LATEST</span>
+      </div>
+      {% if recent_activity|default([]) %}
+        <ol class="activity-list">
+          {% for activity in recent_activity %}
+            <li class="activity-item">
+              <span class="activity-icon"><i class="bi {{ activity.icon|default('bi-check2') }}" aria-hidden="true"></i></span>
+              <div class="activity-copy">
+                <p>{{ activity.description }}</p>
+                <time{% if activity.datetime|default(none) %} datetime="{{ activity.datetime }}"{% endif %}>{{ activity.time_label }}</time>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-state-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span>
+          <h3>Activity will grow here</h3>
+          <p>As your team adds trees and field observations, recent updates will show up in this space.</p>
+        </div>
+      {% endif %}
+    </article>
+  </section>
+{% endblock %}

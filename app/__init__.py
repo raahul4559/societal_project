@@ -1,10 +1,10 @@
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
-from app import models
+from app.models import Admin
 from app.seed import register_cli_commands
 
 
@@ -31,6 +31,15 @@ def create_app(config_object=None):
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.session_protection = "strong"
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        try:
+            admin_id = int(user_id)
+        except (TypeError, ValueError):
+            return None
+        return db.session.get(Admin, admin_id)
+
     migrate.init_app(app, db, compare_server_default=True)
     csrf.init_app(app)
     register_cli_commands(app)
@@ -38,5 +47,9 @@ def create_app(config_object=None):
     @app.get("/health")
     def health_check():
         return jsonify(status="ok"), 200
+
+    @app.get("/")
+    def dashboard():
+        return render_template("dashboard.html")
 
     return app

@@ -1,0 +1,19 @@
+<section class="page-header">
+  <div class="page-heading">
+    {% if page_eyebrow|default(none) %}
+      <p class="eyebrow">{{ page_eyebrow }}</p>
+    {% endif %}
+    <h1>{{ page_title|default("Page title") }}</h1>
+    {% if page_description|default(none) %}
+      <p class="page-description">{{ page_description }}</p>
+    {% endif %}
+  </div>
+  {% if page_action_label|default(none) and page_action_href|default(none) %}
+    <a class="button button-primary" href="{{ page_action_href }}">
+      {% if page_action_icon|default(none) %}
+        <i class="bi {{ page_action_icon }}" aria-hidden="true"></i>
+      {% endif %}
+      {{ page_action_label }}
+    </a>
+  {% endif %}
+</section>

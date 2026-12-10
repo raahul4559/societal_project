@@ -1,0 +1,49 @@
+{% set active_page = active_page|default("dashboard") %}
+{% set navigation = [
+  ("dashboard", "Dashboard", "/", "bi-grid-1x2"),
+  ("trees", "Tree Inventory", "/trees", "bi-tree"),
+  ("species", "Species", "/species", "bi-flower1"),
+  ("map", "Interactive Map", "/map", "bi-map"),
+  ("areas", "Areas", "/areas", "bi-geo-alt"),
+  ("reports", "Statistics & Reports", "/reports", "bi-bar-chart"),
+] %}
+<aside class="sidebar" id="app-sidebar" aria-label="Main navigation">
+  <a class="brand" href="/" aria-label="TreeTrack home">
+    <span class="brand-mark" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+    <span class="brand-copy">
+      <span class="brand-name">TreeTrack</span>
+      <span class="brand-caption">URBAN FORESTRY</span>
+    </span>
+  </a>
+
+  <div class="sidebar-section-label">WORKSPACE</div>
+  <nav class="primary-navigation" aria-label="Workspace">
+    {% for key, label, href, icon in navigation %}
+      <a class="nav-link{% if active_page == key %} is-active{% endif %}"
+         href="{{ href }}"
+         {% if active_page == key %}aria-current="page"{% endif %}>
+        <i class="bi {{ icon }}" aria-hidden="true"></i>
+        <span>{{ label }}</span>
+        {% if key == "trees" and tree_attention_count|default(0) %}
+          <span class="nav-count">{{ tree_attention_count }}</span>
+        {% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+
+  <div class="sidebar-bottom">
+    <div class="sidebar-section-label">PREFERENCES</div>
+    <a class="nav-link{% if active_page == 'settings' %} is-active{% endif %}"
+       href="/settings"
+       {% if active_page == "settings" %}aria-current="page"{% endif %}>
+      <i class="bi bi-gear" aria-hidden="true"></i>
+      <span>Settings</span>
+    </a>
+    <div class="sidebar-divider"></div>
+    <a class="nav-link nav-link-logout" href="/logout">
+      <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+      <span>Logout</span>
+    </a>
+    <div class="sidebar-version">TREE TRACK <span>•</span> FIELD NOTES</div>
+  </div>
+</aside>
