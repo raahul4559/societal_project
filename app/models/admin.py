@@ -22,6 +22,15 @@ class Admin(IdMixin, TimestampMixin, UserMixin, db.Model):
     observations = db.relationship(
         "TreeObservation", back_populates="admin", passive_deletes="all"
     )
+    import_batches = db.relationship(
+        "ImportBatch", back_populates="uploaded_by", passive_deletes="all"
+    )
+    verified_data_sources = db.relationship(
+        "DataSource",
+        back_populates="reuse_verified_by",
+        foreign_keys="DataSource.reuse_verified_by_id",
+        passive_deletes="all",
+    )
 
     @validates("username")
     def validate_username(self, _key, value):

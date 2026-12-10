@@ -1,7 +1,21 @@
 from app.models.admin import Admin
 from app.models.area import Area
+from app.models.data_source import DataSource
+from app.models.import_batch import ImportBatch
+from app.models.import_validation_issue import ImportValidationIssue
+from app.models.imported_tree_record import ImportedTreeRecord
 from app.models.species import Species
 from app.models.tree import Tree
 from app.models.tree_observation import TreeObservation
 
-__all__ = ["Admin", "Area", "Species", "Tree", "TreeObservation"]
+__all__ = [
+    "Admin",
+    "Area",
+    "DataSource",
+    "ImportBatch",
+    "ImportValidationIssue",
+    "ImportedTreeRecord",
+    "Species",
+    "Tree",
+    "TreeObservation",
+]
