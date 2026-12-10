@@ -96,6 +96,16 @@ def _optional_page():
     return page
 
 
+def _safe_csv_text(value):
+    text = "" if value is None else str(value)
+    if text and (
+        text[0] in "\t\r\n"
+        or text.lstrip(" \t\r\n")[:1] in {"=", "+", "-", "@"}
+    ):
+        return f"'{text}"
+    return text
+
+
 def _csv_stream(filters):
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\r\n")
@@ -107,16 +117,16 @@ def _csv_stream(filters):
     for tree in iter_report_trees(filters):
         writer.writerow(
             (
-                tree.tree_code,
-                tree.species.common_name or "",
-                tree.species.scientific_name,
-                tree.area.code,
-                tree.area.name,
+                _safe_csv_text(tree.tree_code),
+                _safe_csv_text(tree.species.common_name),
+                _safe_csv_text(tree.species.scientific_name),
+                _safe_csv_text(tree.area.code),
+                _safe_csv_text(tree.area.name),
                 f"{tree.latitude:.6f}",
                 f"{tree.longitude:.6f}",
                 tree.date_recorded.isoformat(),
                 tree.planted_on.isoformat() if tree.planted_on else "",
-                tree.description or "",
+                _safe_csv_text(tree.description),
                 tree.inventory_status,
                 tree.location_source,
                 tree.created_at.isoformat(sep=" ", timespec="seconds"),

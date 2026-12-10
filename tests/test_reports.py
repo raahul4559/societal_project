@@ -177,6 +177,7 @@ class ReportTests(unittest.TestCase):
             "TT-REPORT-003",
             species_id=self.maple_id,
             area_id=self.south_id,
+            description=" =HYPERLINK(\"https://example.invalid\",\"open\")",
         )
 
         report = self.client.get("/reports/")
@@ -220,6 +221,12 @@ class ReportTests(unittest.TestCase):
         )
         self.assertEqual(rows[0]["Description"], "Canopy, maintenance notes")
         self.assertTrue(all(row["Species scientific name"] == "Quercus robur" for row in rows))
+        unsafe_text_export = self.client.get(
+            "/reports/export.csv",
+            query_string={"species_id": self.maple_id},
+        )
+        unsafe_text = self.csv_rows(unsafe_text_export)[0]["Description"]
+        self.assertTrue(unsafe_text.startswith("' =HYPERLINK("))
 
     def test_empty_results_and_pagination(self):
         empty = self.client.get("/reports/?q=missing-record")

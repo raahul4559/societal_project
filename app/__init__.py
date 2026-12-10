@@ -83,6 +83,13 @@ def create_app(config_object=None):
     def health_check():
         return jsonify(status="ok"), 200
 
+    @app.get("/settings")
+    def settings():
+        return render_template(
+            "settings/index.html",
+            breadcrumbs=[{"label": "Settings"}],
+        )
+
     @app.get("/")
     def dashboard():
         return render_template("dashboard.html", **get_dashboard_data())

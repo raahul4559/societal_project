@@ -57,6 +57,7 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/login")
         self.assertEqual(self.client.get("/trees/").status_code, 302)
+        self.assertEqual(self.client.get("/settings").status_code, 302)
         self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(self.client.get("/login").status_code, 200)
         self.assertEqual(self.client.get("/register").status_code, 404)
@@ -119,6 +120,10 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(dashboard.status_code, 200)
         self.assertIn(b"Dashboard", dashboard.data)
         self.assertIn("no-store", dashboard.headers["Cache-Control"])
+        settings = self.client.get("/settings")
+        self.assertEqual(settings.status_code, 200)
+        self.assertIn(b"Account settings", settings.data)
+        self.assertIn(b"test-admin", settings.data)
 
     def test_login_requires_csrf_token(self):
         response = self.client.post(

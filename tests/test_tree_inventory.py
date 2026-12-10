@@ -304,6 +304,16 @@ class TreeInventoryTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn(b"Not a valid choice.", response.data)
 
+        missing_coordinates = self.tree_form_data()
+        missing_coordinates.pop("latitude")
+        missing_coordinates.pop("longitude")
+        response = self.client.post(
+            "/trees/new",
+            data={"csrf_token": token, **missing_coordinates},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"This field is required.", response.data)
+
         with self.app.app_context():
             self.assertEqual(db.session.scalar(db.select(db.func.count()).select_from(Tree)), 0)
 

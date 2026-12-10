@@ -1858,6 +1858,37 @@ a:focus-visible {
   margin-top: 1px;
 }
 
+.account-settings-card {
+  max-width: 720px;
+}
+
+.account-settings-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.account-settings-details > div {
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfcfa;
+}
+
+.account-settings-details dt {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.account-settings-details dd {
+  margin: 5px 0 0;
+  color: var(--charcoal);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .catalog-notice p {
   margin: 0;
 }
@@ -2615,7 +2646,8 @@ a:focus-visible {
   .report-filter-form,
   .tree-map-filters,
   .tree-form-grid,
-  .tree-detail-list {
+  .tree-detail-list,
+  .account-settings-details {
     grid-template-columns: minmax(0, 1fr);
   }
 

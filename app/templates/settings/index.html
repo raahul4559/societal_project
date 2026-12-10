@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% set active_page = "settings" %}
+{% set page_title = "Account settings" %}
+{% set page_eyebrow = "ADMINISTRATOR ACCOUNT" %}
+{% set page_description = "Review the account currently signed in to TreeTrack." %}
+
+{% block title %}Account settings | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="surface-card account-settings-card" aria-labelledby="account-details-heading">
+    <div class="section-heading">
+      <div>
+        <h2 id="account-details-heading">Administrator profile</h2>
+        <p>These details identify your current administrator account.</p>
+      </div>
+      <span class="inventory-updated">Read only</span>
+    </div>
+    <dl class="account-settings-details">
+      <div>
+        <dt>Display name</dt>
+        <dd>{{ current_user.display_name }}</dd>
+      </div>
+      <div>
+        <dt>Username</dt>
+        <dd>{{ current_user.username }}</dd>
+      </div>
+    </dl>
+    <p class="catalog-notice" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <span>
+        Account changes are managed through the administrator provisioning command.
+        No account or system settings can be changed from this page.
+      </span>
+    </p>
+  </section>
+{% endblock %}
