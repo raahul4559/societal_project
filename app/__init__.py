@@ -1,0 +1,39 @@
+import os
+
+from flask import Flask, jsonify
+
+from config import config_by_name
+from app.extensions import csrf, db, login_manager, migrate
+
+
+def create_app(config_object=None):
+    app = Flask(__name__)
+
+    if config_object is None:
+        environment = os.environ.get("APP_ENV", "development").strip().lower()
+        config_object = config_by_name.get(environment)
+        if config_object is None:
+            supported = ", ".join(sorted(config_by_name))
+            raise ValueError(
+                f"Unsupported APP_ENV '{environment}'. Choose one of: {supported}."
+            )
+
+    app.config.from_object(config_object)
+
+    if not app.config.get("SECRET_KEY") or len(app.config["SECRET_KEY"]) < 32:
+        raise RuntimeError("Set SECRET_KEY to a random value of at least 32 characters.")
+    if not app.config.get("SQLALCHEMY_DATABASE_URI"):
+        raise RuntimeError("Set DATABASE_URL in the environment or .env file.")
+
+    db.init_app(app)
+    login_manager.init_app(app)
+    login_manager.login_view = "auth.login"
+    login_manager.session_protection = "strong"
+    migrate.init_app(app, db)
+    csrf.init_app(app)
+
+    @app.get("/health")
+    def health_check():
+        return jsonify(status="ok"), 200
+
+    return app
