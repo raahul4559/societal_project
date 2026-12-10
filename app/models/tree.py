@@ -34,6 +34,10 @@ class Tree(IdMixin, TimestampMixin, db.Model):
             "inventory_status IN ('present', 'removed')",
             name="ck_trees_inventory_status",
         ),
+        db.CheckConstraint(
+            "location_source IN ('surveyed', 'sample', 'unverified')",
+            name="ck_trees_location_source",
+        ),
         db.Index("ix_trees_species_id", "species_id"),
         db.Index("ix_trees_area_inventory_status", "area_id", "inventory_status"),
         db.Index("ix_trees_coordinates", "latitude", "longitude"),
@@ -62,6 +66,12 @@ class Tree(IdMixin, TimestampMixin, db.Model):
         nullable=False,
         default="present",
         server_default="present",
+    )
+    location_source = db.Column(
+        db.String(16),
+        nullable=False,
+        default="unverified",
+        server_default="unverified",
     )
 
     species = db.relationship("Species", back_populates="trees")
@@ -94,4 +104,12 @@ class Tree(IdMixin, TimestampMixin, db.Model):
     def validate_inventory_status(self, _key, value):
         if value not in {"present", "removed"}:
             raise ValueError("Inventory status must be 'present' or 'removed'.")
+        return value
+
+    @validates("location_source")
+    def validate_location_source(self, _key, value):
+        if value not in {"surveyed", "sample", "unverified"}:
+            raise ValueError(
+                "Location source must be 'surveyed', 'sample', or 'unverified'."
+            )
         return value

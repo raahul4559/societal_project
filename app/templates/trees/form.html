@@ -7,6 +7,10 @@
 
 {% block title %}{{ page_title }} | TreeTrack{% endblock %}
 
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
 {% block content %}
   {% include "partials/_page_header.html" %}
 
@@ -43,6 +47,14 @@
           {% endfor %}
         </div>
         <div class="tree-form-field">
+          {{ form.location_source.label }}
+          {{ form.location_source(class="form-select") }}
+          <span class="form-field-hint">Mark example data as sample; use surveyed only for field-verified coordinates.</span>
+          {% for error in form.location_source.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
           {{ form.latitude.label }}
           {{ form.latitude(
             class="form-input",
@@ -73,6 +85,23 @@
           {% for error in form.longitude.errors %}
             <span class="form-field-error">{{ error }}</span>
           {% endfor %}
+        </div>
+        <div class="tree-form-field tree-form-field-wide">
+          <label for="tree-location-picker">Choose a location on the map</label>
+          <p class="form-field-hint" id="location-picker-help">
+            Click the map to fill the coordinate fields. You can also enter or adjust coordinates manually.
+          </p>
+          <div id="tree-location-picker"
+               class="location-picker-map"
+               data-latitude-input="{{ form.latitude.id }}"
+               data-longitude-input="{{ form.longitude.id }}"
+               role="application"
+               aria-label="Select tree coordinates on an OpenStreetMap map"
+               aria-describedby="location-picker-help location-picker-status"
+               tabindex="0"></div>
+          <p class="map-picker-status" id="location-picker-status" role="status" aria-live="polite">
+            Loading map…
+          </p>
         </div>
         <div class="tree-form-field">
           {{ form.date_recorded.label }}
@@ -107,4 +136,9 @@
       </button>
     </div>
   </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='js/tree-location-picker.js') }}" defer></script>
 {% endblock %}

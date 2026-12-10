@@ -83,14 +83,11 @@
           <h2>Explore your canopy</h2>
           <p>See how your managed trees are distributed</p>
         </div>
-        <a class="icon-link" href="/map" aria-label="Open interactive map"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        <a class="icon-link" href="{{ url_for('map.index') }}" aria-label="Open interactive map"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
       </div>
-      <a class="map-placeholder" href="/map">
+      <a class="map-placeholder" href="{{ url_for('map.index') }}">
         <span class="map-placeholder-grid" aria-hidden="true"></span>
-        <span class="map-pin map-pin-one" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
-        <span class="map-pin map-pin-two" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
-        <span class="map-pin map-pin-three" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
-        <span class="map-preview-label"><i class="bi bi-map" aria-hidden="true"></i> Open interactive map</span>
+        <span class="map-preview-label"><i class="bi bi-map" aria-hidden="true"></i> View database-backed map</span>
       </a>
     </article>
 

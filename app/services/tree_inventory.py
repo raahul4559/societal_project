@@ -105,6 +105,7 @@ def create_tree(
     *,
     species_id,
     area_id,
+    location_source="unverified",
     latitude,
     longitude,
     date_recorded,
@@ -115,6 +116,7 @@ def create_tree(
         tree_code=f"TT-{uuid4().hex.upper()}",
         species=species,
         area=area,
+        location_source=location_source,
         latitude=latitude,
         longitude=longitude,
         date_recorded=date_recorded,
@@ -130,6 +132,7 @@ def update_tree(
     *,
     species_id,
     area_id,
+    location_source="unverified",
     latitude,
     longitude,
     date_recorded,
@@ -138,6 +141,7 @@ def update_tree(
     species, area = _catalog_references(species_id, area_id)
     tree.species = species
     tree.area = area
+    tree.location_source = location_source
     tree.latitude = latitude
     tree.longitude = longitude
     tree.date_recorded = date_recorded

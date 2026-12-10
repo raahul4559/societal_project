@@ -116,8 +116,10 @@ def register_cli_commands(app):
                 "date_recorded": date(2026, 1, 15),
                 "description": "Sample tree record for development.",
                 "inventory_status": "present",
+                "location_source": "sample",
             },
         )
+        tree.location_source = "sample"
         _get_or_create(
             TreeObservation,
             {"tree_id": tree.id, "observed_at": datetime(2026, 1, 15, 12, 0)},

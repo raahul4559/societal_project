@@ -46,6 +46,10 @@
           <dd>{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</dd>
         </div>
         <div>
+          <dt>Location source</dt>
+          <dd>{{ tree.location_source|title }}</dd>
+        </div>
+        <div>
           <dt>Date recorded</dt>
           <dd>{{ tree.date_recorded.strftime("%B %d, %Y") }}</dd>
         </div>

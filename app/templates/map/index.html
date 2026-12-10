@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% set active_page = "map" %}
+{% set page_title = "Interactive map" %}
+{% set page_eyebrow = "GEOGRAPHIC VIEW" %}
+{% set page_description = "Explore recorded tree locations and filter the map by catalog." %}
+
+{% block title %}Interactive map | TreeTrack{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="tree-map-filters" aria-label="Filter mapped trees">
+    <div class="filter-field">
+      <label for="map-species-filter">Species</label>
+      <select id="map-species-filter" name="species_id">
+        <option value="">All species</option>
+        {% for species in species_options %}
+          <option value="{{ species.id }}">{{ species.common_name or species.scientific_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="map-area-filter">Area</label>
+      <select id="map-area-filter" name="area_id">
+        <option value="">All areas</option>
+        {% for area in area_options %}
+          <option value="{{ area.id }}">{{ area.name }} ({{ area.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="button button-secondary" type="button" data-map-reset>
+      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset filters
+    </button>
+  </section>
+
+  <section class="tree-map-card" aria-label="Tree locations" aria-busy="true">
+    <div class="tree-map-toolbar">
+      <div>
+        <h2>Recorded tree locations</h2>
+        <p>Markers use coordinates saved with each tree record.</p>
+      </div>
+      <span class="map-tree-count" data-map-count>Loading</span>
+    </div>
+    <div class="tree-map-stage">
+      <div id="tree-map"
+           class="tree-map-canvas"
+           data-tree-data-url="{{ url_for('map.tree_data') }}"
+           role="application"
+           aria-label="Interactive map of recorded tree locations"
+           tabindex="0"></div>
+    </div>
+    <div class="tree-map-message" data-map-message role="status" aria-live="polite">
+      Loading tree locations…
+    </div>
+    <button class="button button-secondary map-retry" type="button" data-map-retry hidden>
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try again
+    </button>
+    <div class="tree-map-legend" aria-label="Location source legend">
+      <span><i class="map-legend-marker marker-surveyed" aria-hidden="true"></i> Surveyed</span>
+      <span><i class="map-legend-marker marker-sample" aria-hidden="true"></i> Sample data</span>
+      <span><i class="map-legend-marker marker-unverified" aria-hidden="true"></i> Unverified</span>
+    </div>
+  </section>
+
+  <noscript>
+    <p class="catalog-notice" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <span>JavaScript is required to load and interact with the live tree map.</span>
+    </p>
+  </noscript>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="{{ url_for('static', filename='js/tree-map.js') }}" defer></script>
+{% endblock %}

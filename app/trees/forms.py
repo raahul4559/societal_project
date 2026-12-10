@@ -36,6 +36,16 @@ class TreeForm(FlaskForm):
         coerce=int,
         validators=[DataRequired(message="Select an area.")],
     )
+    location_source = SelectField(
+        "Location source",
+        choices=[
+            ("unverified", "Unverified"),
+            ("surveyed", "Surveyed"),
+            ("sample", "Sample"),
+        ],
+        default="unverified",
+        validators=[DataRequired(message="Select a location source.")],
+    )
     latitude = DecimalField(
         "Latitude",
         places=6,

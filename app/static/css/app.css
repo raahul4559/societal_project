@@ -836,40 +836,6 @@ a:focus-visible {
   opacity: 0.52;
 }
 
-.map-pin {
-  position: absolute;
-  display: grid;
-  width: 27px;
-  height: 27px;
-  place-items: center;
-  border: 2px solid #fff;
-  border-radius: 50% 50% 50% 4px;
-  background: var(--forest-700);
-  box-shadow: 0 2px 6px rgb(35 71 52 / 18%);
-  color: #fff;
-  font-size: 11px;
-  transform: rotate(-45deg);
-}
-
-.map-pin .bi {
-  transform: rotate(45deg);
-}
-
-.map-pin-one {
-  top: 25%;
-  left: 28%;
-}
-
-.map-pin-two {
-  top: 51%;
-  left: 56%;
-}
-
-.map-pin-three {
-  top: 20%;
-  right: 22%;
-}
-
 .map-preview-label {
   position: absolute;
   right: 11px;
@@ -885,6 +851,248 @@ a:focus-visible {
   font-size: 10px;
   font-weight: 700;
   box-shadow: var(--shadow-subtle);
+}
+
+.tree-map-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-subtle);
+}
+
+.tree-map-filters select {
+  width: 100%;
+  min-height: 39px;
+  padding: 0 32px 0 11px;
+  appearance: none;
+  border: 1px solid #e0e6df;
+  border-radius: 9px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%237b887f' stroke-width='1.4'/%3E%3C/svg%3E")
+    no-repeat right 11px center,
+    #fff;
+  color: #39483e;
+  font: inherit;
+  font-size: 11px;
+}
+
+.tree-map-filters select:focus {
+  border-color: #8eaa92;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(101 139 108 / 12%);
+}
+
+.tree-map-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-subtle);
+}
+
+.tree-map-toolbar {
+  display: flex;
+  min-height: 69px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 18px;
+}
+
+.tree-map-toolbar h2 {
+  margin: 0;
+  color: #334139;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.tree-map-toolbar p {
+  margin: 4px 0 0;
+  color: #89958d;
+  font-size: 10px;
+}
+
+.map-tree-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--forest-800);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tree-map-card[aria-busy="true"] .map-tree-count::before {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #dce8dd;
+  border-top-color: var(--forest-700);
+  border-radius: 50%;
+  animation: map-spinner 800ms linear infinite;
+  content: "";
+}
+
+.tree-map-stage {
+  height: min(68vh, 680px);
+  min-height: 420px;
+  overflow: hidden;
+  border-block: 1px solid var(--line);
+  background: #edf2eb;
+}
+
+.tree-map-canvas,
+.location-picker-map {
+  width: 100%;
+  height: 100%;
+  background: #edf2eb;
+}
+
+.tree-map-message {
+  min-height: 42px;
+  padding: 12px 18px 4px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+
+.tree-map-message[role="alert"] {
+  color: #9f554c;
+}
+
+.map-retry {
+  min-height: 35px;
+  margin: 0 18px 12px;
+}
+
+.tree-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 19px;
+  padding: 11px 18px 15px;
+  color: #68756e;
+  font-size: 10px;
+}
+
+.tree-map-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-legend-marker {
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgb(37 49 44 / 13%);
+  border-radius: 50%;
+}
+
+.marker-surveyed {
+  background: var(--forest-700);
+}
+
+.marker-sample {
+  background: #b9853f;
+}
+
+.marker-unverified {
+  background: #71818a;
+}
+
+.tree-map-marker-icon {
+  border: 0;
+  background: transparent;
+}
+
+.tree-map-marker {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 5px;
+  box-shadow: 0 2px 7px rgb(31 48 39 / 30%);
+  color: #fff;
+  font-size: 12px;
+  transform: rotate(-45deg);
+}
+
+.tree-map-marker .bi {
+  transform: rotate(45deg);
+}
+
+.tree-map-popup h3 {
+  margin: 0 0 7px;
+  color: #26342c;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+}
+
+.map-source-badge {
+  display: inline-flex;
+  padding: 3px 7px;
+  border-radius: 99px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.tree-map-popup dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.tree-map-popup dl > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 7px;
+  font-size: 10px;
+}
+
+.tree-map-popup dt {
+  color: #7d8981;
+}
+
+.tree-map-popup dd {
+  min-width: 0;
+  margin: 0;
+  color: #35433a;
+  overflow-wrap: anywhere;
+}
+
+.map-popup-link {
+  color: var(--forest-700);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.map-popup-link:hover {
+  color: var(--forest-950);
+  text-decoration: underline;
+}
+
+.location-picker-map {
+  height: 310px;
+  border: 1px solid #dfe6df;
+  border-radius: 11px;
+}
+
+.map-picker-status {
+  margin: 0;
+  color: #87928a;
+  font-size: 10px;
+}
+
+@keyframes map-spinner {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .activity-period {
@@ -2084,6 +2292,14 @@ a:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .tree-map-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tree-map-filters > .button {
+    justify-self: start;
+  }
+
   .auth-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2170,6 +2386,7 @@ a:focus-visible {
   }
 
   .inventory-filter-form,
+  .tree-map-filters,
   .tree-form-grid,
   .tree-detail-list {
     grid-template-columns: minmax(0, 1fr);
@@ -2181,6 +2398,7 @@ a:focus-visible {
   }
 
   .inventory-filters,
+  .tree-map-filters,
   .form-card,
   .tree-detail-card {
     padding: 15px;
@@ -2189,6 +2407,25 @@ a:focus-visible {
   .inventory-table-heading {
     min-height: 63px;
     padding: 12px 14px;
+  }
+
+  .tree-map-stage {
+    height: 54vh;
+    min-height: 340px;
+  }
+
+  .tree-map-toolbar {
+    padding: 12px 14px;
+  }
+
+  .tree-map-message,
+  .tree-map-legend {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .location-picker-map {
+    height: 270px;
   }
 
   .inventory-updated {

@@ -32,6 +32,7 @@ def _form_values(form):
     return {
         "species_id": form.species_id.data,
         "area_id": form.area_id.data,
+        "location_source": form.location_source.data,
         "latitude": form.latitude.data,
         "longitude": form.longitude.data,
         "date_recorded": form.date_recorded.data,

@@ -101,6 +101,7 @@ class TreeInventoryTests(unittest.TestCase):
         data = {
             "species_id": str(self.species_one_id),
             "area_id": str(self.area_one_id),
+            "location_source": "surveyed",
             "latitude": "40.712800",
             "longitude": "-74.006000",
             "date_recorded": "2026-02-14",
@@ -135,12 +136,14 @@ class TreeInventoryTests(unittest.TestCase):
         self.assertIn(tree_code.encode(), detail.data)
         self.assertIn(b"North Park", detail.data)
         self.assertIn(b"40.712800", detail.data)
+        self.assertIn(b"Surveyed", detail.data)
 
         edit_url = f"/trees/{tree_id}/edit"
         token = self.csrf_token(edit_url)
         updated_data = self.tree_form_data(
             species_id=str(self.species_two_id),
             area_id=str(self.area_two_id),
+            location_source="sample",
             latitude="51.507400",
             longitude="-0.127800",
             date_recorded="2026-03-20",
@@ -156,6 +159,7 @@ class TreeInventoryTests(unittest.TestCase):
             self.assertEqual(tree.tree_code, tree_code)
             self.assertEqual(tree.species.scientific_name, "Acer campestre")
             self.assertEqual(tree.area.code, "SOUTH")
+            self.assertEqual(tree.location_source, "sample")
             self.assertEqual(tree.latitude, Decimal("51.507400"))
             self.assertEqual(tree.description, "Updated field notes")
             db.session.add(
@@ -285,6 +289,16 @@ class TreeInventoryTests(unittest.TestCase):
             data={
                 "csrf_token": token,
                 **self.tree_form_data(species_id="999999"),
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b"Not a valid choice.", response.data)
+
+        response = self.client.post(
+            "/trees/new",
+            data={
+                "csrf_token": token,
+                **self.tree_form_data(location_source="unknown"),
             },
         )
         self.assertEqual(response.status_code, 400)
