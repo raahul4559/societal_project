@@ -11,6 +11,7 @@ class Area(IdMixin, TimestampMixin, db.Model):
     code = db.Column(db.String(40), nullable=False)
     name = db.Column(db.String(120), nullable=False)
     description = db.Column(db.Text)
+    geographical_info = db.Column(db.Text)
 
     trees = db.relationship("Tree", back_populates="area", passive_deletes="all")
 

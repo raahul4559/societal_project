@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% set active_page = "species" %}
+{% set page_title = species.common_name or species.scientific_name %}
+{% set page_eyebrow = "SPECIES RECORD" %}
+{% set page_description = species.scientific_name %}
+{% set page_action_label = "Edit species" %}
+{% set page_action_href = url_for("species.edit", species_id=species.id) %}
+{% set page_action_icon = "bi-pencil" %}
+
+{% block title %}{{ species.scientific_name }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="tree-detail-grid" aria-label="Species details">
+    <article class="form-card tree-detail-card">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+        <div>
+          <h2>Species information</h2>
+          <p>Catalog reference for managed trees</p>
+        </div>
+      </div>
+      <dl class="tree-detail-list">
+        <div>
+          <dt>Species ID</dt>
+          <dd>{{ species.id }}</dd>
+        </div>
+        <div>
+          <dt>Common name</dt>
+          <dd>{{ species.common_name or "Not provided" }}</dd>
+        </div>
+        <div>
+          <dt>Scientific name</dt>
+          <dd><em>{{ species.scientific_name }}</em></dd>
+        </div>
+        <div class="detail-description">
+          <dt>Description</dt>
+          <dd>{{ species.description or "No description provided." }}</dd>
+        </div>
+      </dl>
+      <div class="tree-detail-meta">
+        <span>Created {{ species.created_at.strftime("%b %d, %Y") }}</span>
+        <span>Updated {{ species.updated_at.strftime("%b %d, %Y") }}</span>
+      </div>
+    </article>
+    <aside class="tree-detail-aside">
+      <article class="surface-card">
+        <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <h2>Registered trees</h2>
+        <p class="metric-value">{{ tree_count }}</p>
+        <p class="metric-footnote">Tree records using this species</p>
+      </article>
+      <a class="danger-link-card" href="{{ url_for('species.confirm_delete', species_id=species.id) }}">
+        <span class="danger-link-icon"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+        <span><strong>Delete species</strong><small>Available only when no trees use it</small></span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+    </aside>
+  </section>
+
+  <section class="section-block" aria-labelledby="species-trees-heading">
+    <div class="section-heading">
+      <div>
+        <h2 id="species-trees-heading">Trees using this species</h2>
+        <p>{{ tree_count }} registered {{ "tree" if tree_count == 1 else "trees" }}</p>
+      </div>
+    </div>
+    <div class="inventory-surface catalog-tree-list">
+      {% if trees %}
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr><th scope="col">Tree ID</th><th scope="col">Area</th><th scope="col">Date recorded</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {% for tree in trees %}
+                <tr>
+                  <td><a class="tree-code-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}">{{ tree.tree_code }}</a></td>
+                  <td>{{ tree.area.name }} <span class="table-secondary-text">{{ tree.area.code }}</span></td>
+                  <td>{{ tree.date_recorded.strftime("%b %d, %Y") }}</td>
+                  <td><a class="row-action-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}" aria-label="View tree {{ tree.tree_code }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty-state">
+          <h3>No trees use this species yet</h3>
+          <p>This species will be available in the tree record form.</p>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

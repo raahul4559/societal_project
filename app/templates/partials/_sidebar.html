@@ -2,9 +2,9 @@
 {% set navigation = [
   ("dashboard", "Dashboard", "/", "bi-grid-1x2"),
   ("trees", "Tree Inventory", "/trees", "bi-tree"),
-  ("species", "Species", "/species", "bi-flower1"),
+  ("species", "Species", url_for("species.index"), "bi-flower1"),
   ("map", "Interactive Map", "/map", "bi-map"),
-  ("areas", "Areas", "/areas", "bi-geo-alt"),
+  ("areas", "Areas", url_for("areas.index"), "bi-geo-alt"),
   ("reports", "Statistics & Reports", "/reports", "bi-bar-chart"),
 ] %}
 <aside class="sidebar" id="app-sidebar" aria-label="Main navigation">

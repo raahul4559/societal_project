@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% set active_page = "areas" %}
+{% set page_title = "Areas" %}
+{% set page_eyebrow = "AREA CATALOG" %}
+{% set page_description = "Organize tree records by managed location." %}
+{% set page_action_label = "Add area" %}
+{% set page_action_href = url_for("areas.create") %}
+{% set page_action_icon = "bi-plus-lg" %}
+
+{% block title %}Areas | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="inventory-surface" aria-labelledby="area-list-title">
+    <div class="inventory-table-heading">
+      <div>
+        <h2 id="area-list-title">Managed areas</h2>
+        <p>{{ area_records|length }} {{ "area" if area_records|length == 1 else "areas" }}</p>
+      </div>
+      <span class="inventory-updated"><i class="bi bi-geo-alt" aria-hidden="true"></i> Tree-linked catalog</span>
+    </div>
+    {% if area_records %}
+      <div class="table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Area ID / code</th>
+              <th scope="col">Area name</th>
+              <th scope="col">Geographical information</th>
+              <th scope="col">Registered trees</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for area, tree_count in area_records %}
+              <tr>
+                <td><a class="tree-code-link" href="{{ url_for('areas.detail', area_id=area.id) }}">{{ area.code }}</a></td>
+                <td>{{ area.name }}</td>
+                <td>{{ area.geographical_info|truncate(80) if area.geographical_info else "—" }}</td>
+                <td>{{ tree_count }}</td>
+                <td>
+                  <a class="row-action-link" href="{{ url_for('areas.detail', area_id=area.id) }}" aria-label="View area {{ area.name }}">
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="inventory-empty-state">
+        <span class="empty-state-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <h3>Your area catalog is ready</h3>
+        <p>Add a managed area to make it available when recording trees.</p>
+        <a class="button button-primary" href="{{ url_for('areas.create') }}">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Add area
+        </a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

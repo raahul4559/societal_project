@@ -8,6 +8,8 @@ from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
 from app.seed import register_cli_commands
 from app.auth import auth_blueprint
+from app.areas import areas_blueprint
+from app.species import species_blueprint
 from app.trees import trees_blueprint
 
 
@@ -36,6 +38,8 @@ def create_app(config_object=None):
     login_manager.session_protection = "strong"
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(trees_blueprint)
+    app.register_blueprint(species_blueprint)
+    app.register_blueprint(areas_blueprint)
 
     @login_manager.user_loader
     def load_user(user_id):

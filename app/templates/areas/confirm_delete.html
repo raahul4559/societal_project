@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% set active_page = "areas" %}
+{% set page_title = "Delete area?" %}
+{% set page_eyebrow = "CONFIRM DELETION" %}
+{% set page_description = "Areas referenced by tree records cannot be removed." %}
+
+{% block title %}Delete {{ area.name }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="delete-confirmation-card" aria-labelledby="delete-area-heading">
+    <span class="delete-warning-icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+    <div class="delete-confirmation-copy">
+      <h2 id="delete-area-heading">{{ area.name }}</h2>
+      <p>Area ID / code: {{ area.code }}</p>
+      {% if tree_count %}
+        <div class="catalog-notice" role="status">
+          <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+          <p>Deletion is blocked: {{ tree_count }} registered {{ "tree references" if tree_count == 1 else "trees reference" }} this area. Reassign or remove those tree records first.</p>
+        </div>
+      {% else %}
+        <div class="delete-impact">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <span>No trees reference this area. It can be safely removed from the catalog.</span>
+        </div>
+      {% endif %}
+    </div>
+    <div class="delete-confirmation-actions">
+      <a class="button button-secondary" href="{{ url_for('areas.detail', area_id=area.id) }}">Cancel</a>
+      {% if not tree_count %}
+        <form method="post" action="{{ url_for('areas.remove', area_id=area.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-danger" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete area</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

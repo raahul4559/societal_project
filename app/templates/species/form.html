@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% set active_page = "species" %}
+{% set page_title = "Add species" if mode == "create" else "Edit species" %}
+{% set page_eyebrow = "SPECIES CATALOG" %}
+{% set page_description = "Enter the common and scientific names used across the inventory." %}
+
+{% block title %}{{ page_title }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <form class="tree-record-form" method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <section class="form-card" aria-labelledby="species-form-heading">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="species-form-heading">Species details</h2>
+          <p>Scientific name must be unique in this catalog.</p>
+        </div>
+      </div>
+      <div class="tree-form-grid">
+        <div class="tree-form-field">
+          {{ form.common_name.label }}
+          {{ form.common_name(class="form-input", maxlength="160", autocomplete="off") }}
+          {% for error in form.common_name.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.scientific_name.label }}
+          {{ form.scientific_name(class="form-input", maxlength="160", required=true, autocomplete="off") }}
+          {% for error in form.scientific_name.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field tree-form-field-wide">
+          {{ form.description.label }}
+          {{ form.description(class="form-textarea", rows="4", maxlength="4000", placeholder="Optional notes about this species") }}
+          <span class="form-field-hint">Up to 4,000 characters.</span>
+          {% for error in form.description.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    <div class="tree-form-actions">
+      <a class="button button-secondary"
+         href="{{ url_for('species.detail', species_id=species.id) if mode == 'edit' else url_for('species.index') }}">
+        Cancel
+      </a>
+      <button class="button button-primary" type="submit">
+        <i class="bi bi-check2" aria-hidden="true"></i>
+        {{ "Save changes" if mode == "edit" else "Save species" }}
+      </button>
+    </div>
+  </form>
+{% endblock %}

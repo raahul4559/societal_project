@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% set active_page = "species" %}
+{% set page_title = "Species" %}
+{% set page_eyebrow = "SPECIES CATALOG" %}
+{% set page_description = "Maintain the species reference data used by tree records." %}
+{% set page_action_label = "Add species" %}
+{% set page_action_href = url_for("species.create") %}
+{% set page_action_icon = "bi-plus-lg" %}
+
+{% block title %}Species | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="inventory-surface" aria-labelledby="species-list-title">
+    <div class="inventory-table-heading">
+      <div>
+        <h2 id="species-list-title">Species catalog</h2>
+        <p>{{ species_records|length }} species</p>
+      </div>
+      <span class="inventory-updated"><i class="bi bi-flower1" aria-hidden="true"></i> Tree-linked catalog</span>
+    </div>
+    {% if species_records %}
+      <div class="table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Species ID</th>
+              <th scope="col">Species</th>
+              <th scope="col">Description</th>
+              <th scope="col">Registered trees</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for species, tree_count in species_records %}
+              <tr>
+                <td>{{ species.id }}</td>
+                <td>
+                  <a class="table-primary-text" href="{{ url_for('species.detail', species_id=species.id) }}">
+                    {{ species.common_name or species.scientific_name }}
+                  </a>
+                  {% if species.common_name %}
+                    <span class="table-secondary-text"><em>{{ species.scientific_name }}</em></span>
+                  {% endif %}
+                </td>
+                <td>{{ species.description|truncate(100) if species.description else "—" }}</td>
+                <td>{{ tree_count }}</td>
+                <td>
+                  <a class="row-action-link"
+                     href="{{ url_for('species.detail', species_id=species.id) }}"
+                     aria-label="View {{ species.scientific_name }}">
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="inventory-empty-state">
+        <span class="empty-state-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+        <h3>Your species catalog is ready</h3>
+        <p>Add species to make them available when recording trees.</p>
+        <a class="button button-primary" href="{{ url_for('species.create') }}">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Add species
+        </a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

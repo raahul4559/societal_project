@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% set active_page = "areas" %}
+{% set page_title = area.name %}
+{% set page_eyebrow = "AREA RECORD" %}
+{% set page_description = "Area ID / code: " ~ area.code %}
+{% set page_action_label = "Edit area" %}
+{% set page_action_href = url_for("areas.edit", area_id=area.id) %}
+{% set page_action_icon = "bi-pencil" %}
+
+{% block title %}{{ area.name }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="tree-detail-grid" aria-label="Area details">
+    <article class="form-card tree-detail-card">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <div>
+          <h2>Area information</h2>
+          <p>Location and management details</p>
+        </div>
+      </div>
+      <dl class="tree-detail-list">
+        <div>
+          <dt>Area record ID</dt>
+          <dd>{{ area.id }}</dd>
+        </div>
+        <div>
+          <dt>Area ID / code</dt>
+          <dd>{{ area.code }}</dd>
+        </div>
+        <div>
+          <dt>Area name</dt>
+          <dd>{{ area.name }}</dd>
+        </div>
+        <div>
+          <dt>Description</dt>
+          <dd>{{ area.description or "No description provided." }}</dd>
+        </div>
+        <div class="detail-description">
+          <dt>Geographical information</dt>
+          <dd>{{ area.geographical_info or "No geographical information provided." }}</dd>
+        </div>
+      </dl>
+      <div class="tree-detail-meta">
+        <span>Created {{ area.created_at.strftime("%b %d, %Y") }}</span>
+        <span>Updated {{ area.updated_at.strftime("%b %d, %Y") }}</span>
+      </div>
+    </article>
+    <aside class="tree-detail-aside">
+      <article class="surface-card">
+        <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <h2>Registered trees</h2>
+        <p class="metric-value">{{ tree_count }}</p>
+        <p class="metric-footnote">Tree records linked to this area</p>
+      </article>
+      <a class="danger-link-card" href="{{ url_for('areas.confirm_delete', area_id=area.id) }}">
+        <span class="danger-link-icon"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+        <span><strong>Delete area</strong><small>Available only when no trees use it</small></span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+    </aside>
+  </section>
+
+  <section class="section-block" aria-labelledby="area-trees-heading">
+    <div class="section-heading">
+      <div>
+        <h2 id="area-trees-heading">Trees in this area</h2>
+        <p>{{ tree_count }} registered {{ "tree" if tree_count == 1 else "trees" }}</p>
+      </div>
+    </div>
+    <div class="inventory-surface catalog-tree-list">
+      {% if trees %}
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr><th scope="col">Tree ID</th><th scope="col">Species</th><th scope="col">Coordinates</th><th scope="col">Date recorded</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {% for tree in trees %}
+                <tr>
+                  <td><a class="tree-code-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}">{{ tree.tree_code }}</a></td>
+                  <td>{{ tree.species.common_name or tree.species.scientific_name }}</td>
+                  <td class="coordinate-cell">{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</td>
+                  <td>{{ tree.date_recorded.strftime("%b %d, %Y") }}</td>
+                  <td><a class="row-action-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}" aria-label="View tree {{ tree.tree_code }}"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty-state">
+          <h3>No trees are registered in this area yet</h3>
+          <p>This area will be available in the tree record form.</p>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

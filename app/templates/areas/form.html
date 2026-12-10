@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% set active_page = "areas" %}
+{% set page_title = "Add area" if mode == "create" else "Edit area" %}
+{% set page_eyebrow = "AREA CATALOG" %}
+{% set page_description = "Define the area identifier and location details used in tree records." %}
+
+{% block title %}{{ page_title }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <form class="tree-record-form" method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <section class="form-card" aria-labelledby="area-form-heading">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="area-form-heading">Area details</h2>
+          <p>Area ID / code must be unique in this catalog.</p>
+        </div>
+      </div>
+      <div class="tree-form-grid">
+        <div class="tree-form-field">
+          {{ form.code.label }}
+          {{ form.code(class="form-input", maxlength="40", required=true, autocomplete="off") }}
+          {% for error in form.code.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.name.label }}
+          {{ form.name(class="form-input", maxlength="120", required=true, autocomplete="off") }}
+          {% for error in form.name.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field tree-form-field-wide">
+          {{ form.description.label }}
+          {{ form.description(class="form-textarea", rows="3", maxlength="4000", placeholder="Optional description of the area") }}
+          {% for error in form.description.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field tree-form-field-wide">
+          {{ form.geographical_info.label }}
+          {{ form.geographical_info(class="form-textarea", rows="3", maxlength="4000", placeholder="Optional address, boundaries, or location notes") }}
+          <span class="form-field-hint">Optional geographic notes, up to 4,000 characters.</span>
+          {% for error in form.geographical_info.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    <div class="tree-form-actions">
+      <a class="button button-secondary"
+         href="{{ url_for('areas.detail', area_id=area.id) if mode == 'edit' else url_for('areas.index') }}">
+        Cancel
+      </a>
+      <button class="button button-primary" type="submit">
+        <i class="bi bi-check2" aria-hidden="true"></i>
+        {{ "Save changes" if mode == "edit" else "Save area" }}
+      </button>
+    </div>
+  </form>
+{% endblock %}
