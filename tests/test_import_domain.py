@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from decimal import Decimal
 
-from sqlalchemy import event
+from sqlalchemy import event, update
 from sqlalchemy.exc import IntegrityError
 
 from app import create_app
@@ -19,12 +19,18 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.services.importing import (
+    BatchCompletionError,
+    ImportIssueData,
+    ImportRetryConflict,
     NormalizedTreeRecord,
     SourcePermissionError,
     displayable_imported_records_statement,
+    persist_normalized_record,
+    persist_validation_issue_once,
     require_source_ingestion,
     require_source_public_display,
     source_identity_key,
+    validation_issue_identity_key,
 )
 
 
@@ -76,16 +82,45 @@ class ImportDomainTests(unittest.TestCase):
             db.session.remove()
             db.drop_all()
 
-    def create_batch(self, *, snapshot_key=None, status="uploaded"):
+    def create_batch(
+        self,
+        *,
+        snapshot_key=None,
+        status="uploaded",
+        expected_record_count=0,
+    ):
         batch = ImportBatch(
             source_id=self.source_id,
             uploaded_by_id=self.admin_id,
             snapshot_key=snapshot_key,
             status=status,
+            expected_record_count=expected_record_count,
         )
         db.session.add(batch)
         db.session.flush()
         return batch
+
+    def approve_source(self, *, public_display=False):
+        source = db.session.get(DataSource, self.source_id)
+        source.reuse_status = "approved"
+        source.reuse_verified_at = utcnow()
+        source.reuse_verified_by_id = self.admin_id
+        source.reuse_evidence_reference = "test-only-permission-reference"
+        source.ingestion_enabled = True
+        source.public_display_enabled = public_display
+        return source
+
+    def make_normalized_record(self, source_record_key, *, source_attributes=None):
+        return NormalizedTreeRecord(
+            source_record_key=source_record_key,
+            source_tree_id=f"source-{source_record_key}",
+            original_species_name="Test species",
+            normalized_species_name="Test species",
+            latitude=Decimal("12.5"),
+            longitude=Decimal("77.5"),
+            source_crs="EPSG:4326",
+            source_attributes=source_attributes or {},
+        )
 
     def test_source_permissions_fail_closed_until_verified_and_enabled(self):
         with self.app.app_context():
@@ -114,6 +149,8 @@ class ImportDomainTests(unittest.TestCase):
         with self.app.app_context():
             batch = self.create_batch()
             with self.assertRaises(ValueError):
+                batch.expected_record_count = -1
+            with self.assertRaises(ValueError):
                 batch.transition_to("ready_for_confirmation")
 
             batch.transition_to("validating")
@@ -128,6 +165,163 @@ class ImportDomainTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 batch.transition_to("failed")
+
+    def test_completion_rejects_pending_rows_until_every_row_is_accounted(self):
+        with self.app.app_context():
+            self.approve_source(public_display=True)
+            batch = self.create_batch(
+                snapshot_key="2" * 64,
+                expected_record_count=2,
+            )
+            batch.transition_to("validating")
+            batch.transition_to("ready_for_confirmation")
+            batch.transition_to("importing")
+
+            first = persist_normalized_record(
+                batch, self.make_normalized_record("row:1")
+            )
+            self.assertTrue(first.created)
+            self.assertEqual(batch.validated_record_count, 1)
+            self.assertEqual(batch.imported_record_count, 1)
+            with self.assertRaises(BatchCompletionError):
+                batch.transition_to("completed")
+
+            self.assertEqual(
+                db.session.execute(
+                    displayable_imported_records_statement(source_id=self.source_id)
+                )
+                .scalars()
+                .all(),
+                [],
+            )
+
+            persist_normalized_record(batch, self.make_normalized_record("row:2"))
+            batch.transition_to("completed")
+            db.session.commit()
+            self.assertEqual(batch.validated_record_count, 2)
+            self.assertEqual(batch.imported_record_count, 2)
+            self.assertEqual(
+                len(
+                    db.session.execute(
+                        displayable_imported_records_statement(
+                            source_id=self.source_id
+                        )
+                    )
+                    .scalars()
+                    .all()
+                ),
+                2,
+            )
+
+    def test_completed_batch_requires_persisted_rows_and_rejection_issues(self):
+        with self.app.app_context():
+            self.approve_source(public_display=True)
+            batch = self.create_batch(
+                snapshot_key="3" * 64,
+                expected_record_count=2,
+            )
+            batch.transition_to("validating")
+            batch.transition_to("ready_for_confirmation")
+            batch.transition_to("importing")
+            record = self.make_normalized_record("row:accepted")
+            db.session.add(
+                ImportedTreeRecord(
+                    import_batch_id=batch.id,
+                    source_record_key=record.source_record_key,
+                    identity_key=source_identity_key(
+                        self.source.code, batch.snapshot_key, record.source_record_key
+                    ),
+                    record_fingerprint=record.content_fingerprint,
+                    latitude=record.latitude,
+                    longitude=record.longitude,
+                    source_crs=record.source_crs,
+                    source_attributes={},
+                )
+            )
+            batch.validated_record_count = 2
+            batch.imported_record_count = 2
+            batch.status = "completed"
+            batch.completed_at = utcnow()
+            db.session.commit()
+
+            self.assertEqual(
+                db.session.execute(
+                    displayable_imported_records_statement(source_id=self.source_id)
+                )
+                .scalars()
+                .all(),
+                [],
+            )
+
+            rejected_batch = self.create_batch(
+                snapshot_key="8" * 64,
+                expected_record_count=1,
+            )
+            rejected_batch.transition_to("validating")
+            issue_data = ImportIssueData(
+                code="missing_coordinate",
+                message="The rejected record has no usable coordinates.",
+                source_record_key="row:rejected",
+            )
+            saved_issue = persist_validation_issue_once(rejected_batch, issue_data)
+            repeated_issue = persist_validation_issue_once(rejected_batch, issue_data)
+            self.assertTrue(saved_issue.created)
+            self.assertFalse(repeated_issue.created)
+            self.assertEqual(rejected_batch.rejected_record_count, 1)
+            self.assertEqual(rejected_batch.validated_record_count, 1)
+            rejected_batch.transition_to("ready_for_confirmation")
+            rejected_batch.transition_to("importing")
+            rejected_batch.transition_to("completed")
+            db.session.commit()
+
+            self.assertEqual(
+                db.session.execute(
+                    displayable_imported_records_statement(source_id=self.source_id)
+                )
+                .scalars()
+                .all(),
+                [],
+            )
+
+    def test_failed_batch_retry_skips_identical_rows_and_rejects_changed_content(self):
+        with self.app.app_context():
+            self.approve_source()
+            batch = self.create_batch(
+                snapshot_key="4" * 64,
+                expected_record_count=2,
+            )
+            batch.transition_to("validating")
+            batch.transition_to("ready_for_confirmation")
+            batch.transition_to("importing")
+
+            first_record = self.make_normalized_record(
+                "row:1", source_attributes={"tag": "unchanged"}
+            )
+            first_result = persist_normalized_record(batch, first_record)
+            first_id = first_result.record.id
+            db.session.commit()
+            batch.transition_to("failed")
+            db.session.commit()
+
+            batch.transition_to("validating")
+            batch.transition_to("ready_for_confirmation")
+            batch.transition_to("importing")
+            repeated = persist_normalized_record(batch, first_record)
+            self.assertFalse(repeated.created)
+            self.assertEqual(repeated.record.id, first_id)
+            self.assertEqual(batch.imported_record_count, 1)
+            self.assertEqual(batch.validated_record_count, 1)
+
+            changed_record = self.make_normalized_record(
+                "row:1", source_attributes={"tag": "changed"}
+            )
+            with self.assertRaises(ImportRetryConflict):
+                persist_normalized_record(batch, changed_record)
+
+            persist_normalized_record(batch, self.make_normalized_record("row:2"))
+            batch.transition_to("completed")
+            db.session.commit()
+            self.assertEqual(batch.imported_record_count, 2)
 
     def test_same_snapshot_is_unique_but_failed_batch_can_be_retried(self):
         with self.app.app_context():
@@ -182,6 +376,18 @@ class ImportDomainTests(unittest.TestCase):
                 row_number=2,
                 source_record_key="object:2",
                 duplicate_of_record_key="object:1",
+                issue_key=validation_issue_identity_key(
+                    batch.id,
+                    ImportIssueData(
+                        code="duplicate_source_tree_id",
+                        message="Source identifier repeats; both rows are retained.",
+                        severity="warning",
+                        row_number=2,
+                        source_record_key="object:2",
+                        duplicate_of_record_key="object:1",
+                        field_name="source_tree_id",
+                    ),
+                ),
                 severity="warning",
                 code="duplicate_source_tree_id",
                 field_name="source_tree_id",
@@ -264,13 +470,11 @@ class ImportDomainTests(unittest.TestCase):
 
     def test_incomplete_or_unlicensed_batches_are_never_displayable(self):
         with self.app.app_context():
-            source = db.session.get(DataSource, self.source_id)
-            source.reuse_status = "approved"
-            source.reuse_verified_at = utcnow()
-            source.reuse_verified_by_id = self.admin_id
-            source.reuse_evidence_reference = "test-only-permission-reference"
-            source.ingestion_enabled = True
-            batch = self.create_batch(snapshot_key="7" * 64)
+            source = self.approve_source()
+            batch = self.create_batch(
+                snapshot_key="7" * 64,
+                expected_record_count=2,
+            )
             record = ImportedTreeRecord(
                 import_batch_id=batch.id,
                 source_record_key="row:incomplete",
@@ -284,6 +488,10 @@ class ImportDomainTests(unittest.TestCase):
                 source_crs="EPSG:4326",
             )
             db.session.add(record)
+            batch.validated_record_count = 2
+            batch.imported_record_count = 2
+            batch.status = "completed"
+            batch.completed_at = utcnow()
             db.session.commit()
 
             visible = db.session.execute(
@@ -291,11 +499,7 @@ class ImportDomainTests(unittest.TestCase):
             ).scalars().all()
             self.assertEqual(visible, [])
 
-            batch = db.session.get(ImportBatch, batch.id)
-            batch.transition_to("validating")
-            batch.transition_to("ready_for_confirmation")
-            batch.transition_to("importing")
-            batch.transition_to("completed")
+            source.public_display_enabled = True
             db.session.commit()
             self.assertEqual(
                 db.session.execute(
@@ -304,16 +508,23 @@ class ImportDomainTests(unittest.TestCase):
                 [],
             )
 
-            source = db.session.get(DataSource, self.source_id)
-            source.public_display_enabled = True
+    def test_permission_evidence_database_gate_rejects_whitespace(self):
+        with self.app.app_context():
+            self.approve_source(public_display=True)
             db.session.commit()
-            self.assertEqual(
+            with self.assertRaises(IntegrityError):
                 db.session.execute(
-                    displayable_imported_records_statement(source_id=self.source_id)
+                    update(DataSource)
+                    .where(DataSource.id == self.source_id)
+                    .values(reuse_evidence_reference=" \t\n\r ")
                 )
-                .scalars()
-                .all(),
-                [record],
+                db.session.flush()
+            db.session.rollback()
+
+            source = db.session.get(DataSource, self.source_id)
+            self.assertEqual(
+                source.reuse_evidence_reference,
+                "test-only-permission-reference",
             )
 
 

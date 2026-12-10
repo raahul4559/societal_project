@@ -1,6 +1,10 @@
 from sqlalchemy import select
 
 from app.models import DataSource, ImportBatch, ImportedTreeRecord
+from app.models.data_source import permission_evidence_is_nonblank_expression
+from app.services.importing.integrity import (
+    fully_accounted_batch_ids_statement,
+)
 
 
 def displayable_imported_records_statement(*, source_id=None):
@@ -13,8 +17,9 @@ def displayable_imported_records_statement(*, source_id=None):
             DataSource.reuse_status == "approved",
             DataSource.reuse_verified_at.is_not(None),
             DataSource.reuse_verified_by_id.is_not(None),
-            DataSource.reuse_evidence_reference.is_not(None),
+            permission_evidence_is_nonblank_expression(),
             DataSource.public_display_enabled.is_(True),
+            ImportBatch.id.in_(fully_accounted_batch_ids_statement()),
         )
     )
     if source_id is not None:

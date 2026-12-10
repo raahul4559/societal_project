@@ -10,6 +10,12 @@ from app.models.base import IdMixin, TimestampMixin
 SOURCE_TYPES = {"file", "rest"}
 REUSE_STATUSES = {"pending", "approved", "denied"}
 
+_NONBLANK_EVIDENCE_SQL = (
+    "length(replace(replace(replace(replace(replace(replace("
+    "reuse_evidence_reference, char(9), ''), char(10), ''), "
+    "char(11), ''), char(12), ''), char(13), ''), char(32), '')) > 0"
+)
+
 
 class DataSource(IdMixin, TimestampMixin, db.Model):
     __tablename__ = "data_sources"
@@ -27,13 +33,13 @@ class DataSource(IdMixin, TimestampMixin, db.Model):
             "(ingestion_enabled = 0 AND public_display_enabled = 0) OR "
             "(reuse_status = 'approved' AND reuse_verified_at IS NOT NULL "
             "AND reuse_verified_by_id IS NOT NULL "
-            "AND reuse_evidence_reference IS NOT NULL)",
+            f"AND {_NONBLANK_EVIDENCE_SQL})",
             name="ck_data_sources_permission_gate",
         ),
         db.CheckConstraint(
             "reuse_status != 'approved' OR "
             "(reuse_verified_at IS NOT NULL AND reuse_verified_by_id IS NOT NULL "
-            "AND reuse_evidence_reference IS NOT NULL)",
+            f"AND {_NONBLANK_EVIDENCE_SQL})",
             name="ck_data_sources_approved_permission_evidence",
         ),
     )
@@ -131,3 +137,10 @@ class DataSource(IdMixin, TimestampMixin, db.Model):
                 "Ingestion and public display require verified reuse permission."
             )
         return value
+
+
+def permission_evidence_is_nonblank_expression():
+    evidence = DataSource.reuse_evidence_reference
+    for codepoint in (9, 10, 11, 12, 13, 32):
+        evidence = db.func.replace(evidence, db.func.char(codepoint), "")
+    return db.func.length(evidence) > 0

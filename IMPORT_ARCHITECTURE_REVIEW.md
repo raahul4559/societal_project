@@ -3,6 +3,7 @@
 **Review date:** 2026-12-10
 **Scope:** Read-only review of the import-domain models, migration, permission helpers, normalized contracts, and existing application compatibility.
 **Database access:** No persistent database connection or migration execution was performed.
+**Follow-up:** The Stage 3 implementation status is recorded at the end of this report; findings above describe the original review state.
 
 ## Executive summary
 
@@ -100,3 +101,16 @@ The full test suite includes the Tree inventory, map, dashboard, reports, seed, 
 The migration structure and separation from manual inventory are sound, and current application compatibility is preserved. Keep all import and display functionality disabled while the source permissions remain unresolved.
 
 Before implementing the importer, address R1 and R2, align empty-evidence validation across ORM/database/query layers (R3), and document the required MySQL version. Then add focused tests for completion count invariants, partial-chunk retry, and SQL-level permission checks. No corrections were made during this review; implementation requires approval.
+
+## Stage 3 follow-up
+
+The approved integrity corrections were implemented after this review:
+
+- **R1 — Completion integrity:** batches now track expected, validated, imported, and rejected record counts. Completion checks count arithmetic, persisted accepted rows, distinct rejected-row issues, and overlap; the database enforces count arithmetic, and the display query independently filters batches whose stored counts do not match persisted records/issues.
+- **R2 — Partial retry:** record persistence skips an exact existing source row and rejects changed identity, content fingerprint, or catalog mappings. Validation issues have batch-local stable keys, so repeat issues are not inserted or counted twice. These helpers require the batch to be in the appropriate state and require enabled ingestion permission.
+- **R3 — Permission evidence:** ORM validation, database checks, and the display query now reject missing or ASCII-whitespace-only evidence.
+- Source row keys use a case-sensitive MySQL collation to keep database uniqueness/counting consistent with source identity semantics.
+
+Follow-up verification: **41 tests passed** with the project unittest runner; changed Python files compiled, and SQLAlchemy rendered MySQL DDL for all four import models. No migration was executed and no persistent MySQL database was accessed.
+
+R4 (enforcing the complete legal status-transition graph against direct ORM/database status assignment) and R5 (making source codes immutable) were not part of the three approved corrections. The display query does independently prevent inconsistent completed batches from being exposed.

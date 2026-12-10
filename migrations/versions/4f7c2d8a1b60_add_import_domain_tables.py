@@ -21,6 +21,19 @@ def _id_type():
     return sa.BigInteger().with_variant(mysql.BIGINT(unsigned=True), "mysql")
 
 
+NONBLANK_EVIDENCE_SQL = (
+    "length(replace(replace(replace(replace(replace(replace("
+    "reuse_evidence_reference, char(9), ''), char(10), ''), "
+    "char(11), ''), char(12), ''), char(13), ''), char(32), '')) > 0"
+)
+
+NONBLANK_ISSUE_ROW_KEY_SQL = (
+    "length(replace(replace(replace(replace(replace(replace("
+    "source_record_key, char(9), ''), char(10), ''), char(11), ''), "
+    "char(12), ''), char(13), ''), char(32), '')) > 0"
+)
+
+
 def upgrade():
     op.create_table(
         "data_sources",
@@ -68,13 +81,13 @@ def upgrade():
             "(ingestion_enabled = 0 AND public_display_enabled = 0) OR "
             "(reuse_status = 'approved' AND reuse_verified_at IS NOT NULL "
             "AND reuse_verified_by_id IS NOT NULL "
-            "AND reuse_evidence_reference IS NOT NULL)",
+            f"AND {NONBLANK_EVIDENCE_SQL})",
             name="ck_data_sources_permission_gate",
         ),
         sa.CheckConstraint(
             "reuse_status != 'approved' OR "
             "(reuse_verified_at IS NOT NULL AND reuse_verified_by_id IS NOT NULL "
-            "AND reuse_evidence_reference IS NOT NULL)",
+            f"AND {NONBLANK_EVIDENCE_SQL})",
             name="ck_data_sources_approved_permission_evidence",
         ),
         sa.ForeignKeyConstraint(
@@ -106,19 +119,19 @@ def upgrade():
         sa.Column("census_end_date", sa.Date(), nullable=True),
         sa.Column("source_metadata", sa.JSON(), nullable=True),
         sa.Column(
-            "total_count", sa.Integer(), server_default="0", nullable=False
+            "expected_record_count", sa.Integer(), server_default="0", nullable=False
         ),
         sa.Column(
-            "valid_count", sa.Integer(), server_default="0", nullable=False
+            "validated_record_count", sa.Integer(), server_default="0", nullable=False
         ),
         sa.Column(
-            "rejected_count", sa.Integer(), server_default="0", nullable=False
+            "rejected_record_count", sa.Integer(), server_default="0", nullable=False
         ),
         sa.Column(
             "duplicate_count", sa.Integer(), server_default="0", nullable=False
         ),
         sa.Column(
-            "imported_count", sa.Integer(), server_default="0", nullable=False
+            "imported_record_count", sa.Integer(), server_default="0", nullable=False
         ),
         sa.Column("started_at", sa.DateTime(), nullable=True),
         sa.Column("confirmed_at", sa.DateTime(), nullable=True),
@@ -133,13 +146,30 @@ def upgrade():
             name="ck_import_batches_status",
         ),
         sa.CheckConstraint(
-            "total_count >= 0 AND valid_count >= 0 AND rejected_count >= 0 "
-            "AND duplicate_count >= 0 AND imported_count >= 0",
+            "expected_record_count >= 0 AND validated_record_count >= 0 "
+            "AND rejected_record_count >= 0 AND duplicate_count >= 0 "
+            "AND imported_record_count >= 0",
             name="ck_import_batches_nonnegative_counts",
         ),
         sa.CheckConstraint(
-            "imported_count <= valid_count",
-            name="ck_import_batches_imported_not_over_valid",
+            "validated_record_count <= expected_record_count",
+            name="ck_import_batches_validated_not_over_expected",
+        ),
+        sa.CheckConstraint(
+            "imported_record_count + rejected_record_count <= "
+            "validated_record_count",
+            name="ck_import_batches_accounted_not_over_validated",
+        ),
+        sa.CheckConstraint(
+            "duplicate_count <= rejected_record_count",
+            name="ck_import_batches_duplicates_not_over_rejected",
+        ),
+        sa.CheckConstraint(
+            "status != 'completed' OR "
+            "(expected_record_count = validated_record_count AND "
+            "validated_record_count = imported_record_count + "
+            "rejected_record_count)",
+            name="ck_import_batches_completed_accounting",
         ),
         sa.CheckConstraint(
             "census_start_date IS NULL OR census_end_date IS NULL OR "
@@ -190,7 +220,11 @@ def upgrade():
         sa.Column("import_batch_id", mysql.BIGINT(unsigned=True), nullable=False),
         sa.Column("species_id", mysql.BIGINT(unsigned=True), nullable=True),
         sa.Column("area_id", mysql.BIGINT(unsigned=True), nullable=True),
-        sa.Column("source_record_key", sa.String(length=512), nullable=False),
+        sa.Column(
+            "source_record_key",
+            mysql.VARCHAR(length=512, collation="utf8mb4_bin"),
+            nullable=False,
+        ),
         sa.Column("identity_key", sa.String(length=64), nullable=False),
         sa.Column("record_fingerprint", sa.String(length=64), nullable=False),
         sa.Column("source_tree_id", sa.String(length=512), nullable=True),
@@ -313,8 +347,17 @@ def upgrade():
         "import_validation_issues",
         sa.Column("import_batch_id", mysql.BIGINT(unsigned=True), nullable=False),
         sa.Column("row_number", sa.Integer(), nullable=True),
-        sa.Column("source_record_key", sa.String(length=512), nullable=True),
-        sa.Column("duplicate_of_record_key", sa.String(length=512), nullable=True),
+        sa.Column(
+            "source_record_key",
+            mysql.VARCHAR(length=512, collation="utf8mb4_bin"),
+            nullable=True,
+        ),
+        sa.Column(
+            "duplicate_of_record_key",
+            mysql.VARCHAR(length=512, collation="utf8mb4_bin"),
+            nullable=True,
+        ),
+        sa.Column("issue_key", sa.String(length=64), nullable=False),
         sa.Column("severity", sa.String(length=16), nullable=False),
         sa.Column("code", sa.String(length=64), nullable=False),
         sa.Column("field_name", sa.String(length=128), nullable=True),
@@ -330,6 +373,11 @@ def upgrade():
             "row_number IS NULL OR row_number > 0",
             name="ck_import_validation_issues_positive_row_number",
         ),
+        sa.CheckConstraint(
+            "severity != 'error' OR "
+            f"(source_record_key IS NOT NULL AND {NONBLANK_ISSUE_ROW_KEY_SQL})",
+            name="ck_import_validation_issues_error_row_key",
+        ),
         sa.ForeignKeyConstraint(
             ["import_batch_id"],
             ["import_batches.id"],
@@ -337,6 +385,11 @@ def upgrade():
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint(
+            "import_batch_id",
+            "issue_key",
+            name="uq_import_validation_issues_batch_issue_key",
+        ),
     )
     op.create_index(
         "ix_import_validation_issues_batch_severity",

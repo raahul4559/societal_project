@@ -41,13 +41,30 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             name="ck_import_batches_status",
         ),
         db.CheckConstraint(
-            "total_count >= 0 AND valid_count >= 0 AND rejected_count >= 0 "
-            "AND duplicate_count >= 0 AND imported_count >= 0",
+            "expected_record_count >= 0 AND validated_record_count >= 0 "
+            "AND rejected_record_count >= 0 AND duplicate_count >= 0 "
+            "AND imported_record_count >= 0",
             name="ck_import_batches_nonnegative_counts",
         ),
         db.CheckConstraint(
-            "imported_count <= valid_count",
-            name="ck_import_batches_imported_not_over_valid",
+            "validated_record_count <= expected_record_count",
+            name="ck_import_batches_validated_not_over_expected",
+        ),
+        db.CheckConstraint(
+            "imported_record_count + rejected_record_count <= "
+            "validated_record_count",
+            name="ck_import_batches_accounted_not_over_validated",
+        ),
+        db.CheckConstraint(
+            "duplicate_count <= rejected_record_count",
+            name="ck_import_batches_duplicates_not_over_rejected",
+        ),
+        db.CheckConstraint(
+            "status != 'completed' OR "
+            "(expected_record_count = validated_record_count AND "
+            "validated_record_count = imported_record_count + "
+            "rejected_record_count)",
+            name="ck_import_batches_completed_accounting",
         ),
         db.CheckConstraint(
             "census_start_date IS NULL OR census_end_date IS NULL OR "
@@ -99,13 +116,19 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
     census_start_date = db.Column(db.Date)
     census_end_date = db.Column(db.Date)
     source_metadata = db.Column(db.JSON)
-    total_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
-    valid_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
-    rejected_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    expected_record_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    validated_record_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    rejected_record_count = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
     duplicate_count = db.Column(
         db.Integer, nullable=False, default=0, server_default="0"
     )
-    imported_count = db.Column(
+    imported_record_count = db.Column(
         db.Integer, nullable=False, default=0, server_default="0"
     )
     started_at = db.Column(db.DateTime)
@@ -134,6 +157,23 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             )
         return value
 
+    @validates(
+        "expected_record_count",
+        "validated_record_count",
+        "imported_record_count",
+        "rejected_record_count",
+        "duplicate_count",
+    )
+    def validate_record_counts(self, key, value):
+        if (
+            not isinstance(value, int)
+            or isinstance(value, bool)
+            or value < 0
+            or value > 2_147_483_647
+        ):
+            raise ValueError(f"{key} must be a non-negative 32-bit integer.")
+        return value
+
     def transition_to(self, status, *, at=None):
         if status not in IMPORT_BATCH_STATUSES:
             raise ValueError(
@@ -157,6 +197,9 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             if self.started_at is None:
                 self.started_at = transition_time
         elif status == "completed":
+            from app.services.importing.integrity import assert_batch_complete
+
+            assert_batch_complete(self)
             self.completed_at = transition_time
         self.status = status
 

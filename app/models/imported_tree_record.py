@@ -74,7 +74,12 @@ class ImportedTreeRecord(IdMixin, db.Model):
             name="fk_imported_tree_records_area_id_areas",
         ),
     )
-    source_record_key = db.Column(db.String(512), nullable=False)
+    source_record_key = db.Column(
+        db.String(512).with_variant(
+            mysql.VARCHAR(512, collation="utf8mb4_bin"), "mysql"
+        ),
+        nullable=False,
+    )
     identity_key = db.Column(db.String(64), nullable=False)
     record_fingerprint = db.Column(db.String(64), nullable=False)
     source_tree_id = db.Column(db.String(512))

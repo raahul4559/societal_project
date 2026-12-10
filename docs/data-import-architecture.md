@@ -1,7 +1,7 @@
 # TreeTrack data-import domain design
 
-**Stage:** 1 — design and preparation
-**Status:** Domain models and adapter contracts are scaffolding only. No import route, parser, service client, seed row, or data ingestion is enabled.
+**Stage:** 1 — design and preparation; Stage 3 — integrity safeguards
+**Status:** Domain models, integrity checks, and idempotent persistence helpers are implemented. No import route, parser, service client, source seed row, or data ingestion is enabled.
 
 ## Design boundary
 
@@ -39,7 +39,7 @@ One row represents an uploaded source snapshot or a bounded REST extraction atte
 | Snapshot | `snapshot_key` is nullable until known, then a lowercase SHA-256 digest. It is unique with `source_id`; exact reuploads are idempotent and can resolve to the previous batch. For a file, hash the untouched original bytes. For a permitted REST snapshot, hash a deterministic manifest of the ordered captured page content, not just the current count or request time. |
 | Source dates | `source_published_on`, `census_start_date`, `census_end_date` are nullable. A database check rejects reversed census ranges. Import time is not a substitute. |
 | Inspection metadata | `source_metadata` is JSON for detected format, fields, CRS, service layer/version, and other verified metadata. |
-| Lifecycle and counters | `status`; non-negative `total_count`, `valid_count`, `rejected_count`, `duplicate_count`, and `imported_count`; `started_at`, `confirmed_at`, `completed_at`, and `error_summary`. Duplicate count is a subset of rejected records unless a later approved policy defines otherwise. |
+| Lifecycle and counters | `status`; non-negative `expected_record_count`, `validated_record_count`, `imported_record_count`, `rejected_record_count`, and `duplicate_count`; `started_at`, `confirmed_at`, `completed_at`, and `error_summary`. Validation counts rows with a final accept/reject decision. Every validated row must be either persisted or rejected; duplicate count is a subset of rejected records. |
 
 The batch has many imported records and validation issues. Deleting a batch with dependent rows is restricted; failed/incomplete batches are retained for audit rather than silently removed.
 
@@ -63,7 +63,8 @@ The batch relationship is `RESTRICT`; optional species/area references use `SET 
 One row records a validation warning, rejection, or duplicate/conflict finding:
 
 - Required batch FK, severity (`error` or `warning`), stable issue `code`, and human-readable `message`.
-- Optional source row key, one-based row number, field name, duplicate target row key, and a bounded value excerpt.
+- A stable issue identity unique within the batch makes retrying a chunk idempotent. Error-severity issues require a non-blank source row key so rejected source rows can be accounted for.
+- Optional one-based row number, field name, duplicate target row key, and a bounded value excerpt.
 - The full original input remains in protected raw storage; this table does not duplicate entire source rows.
 - Batch/severity and batch/row indexes support history and error-report views.
 
@@ -101,6 +102,8 @@ The app must call `require_source_ingestion()` before either adapter method and 
 
 If a source has no stable row identifier, the adapter may derive a row key from the original snapshot identity and source row ordinal. That key is import bookkeeping, not a fabricated tree ID or source attribute.
 
+`persist_normalized_record()` resumes a failed batch by checking the existing batch/row key. It skips an exact identity, source fingerprint, and catalog mapping match without incrementing counters again. A changed row or mapping raises `ImportRetryConflict`; it is not silently overwritten. `persist_validation_issue_once()` uses a batch-local issue key to avoid duplicate issues and increments rejected/validated counts once per rejected source row. Both helpers lock the batch row and require the source ingestion permission gate.
+
 ## Batch lifecycle and incomplete-batch behavior
 
 Allowed transitions:
@@ -115,12 +118,24 @@ ready_for_confirmation -> validating (re-preview before confirmation)
 
 `completed` is terminal. Confirmation time is recorded when import starts; start and completion timestamps are set by lifecycle transitions. A snapshot key is required before confirmation/import and a completed batch must have `completed_at`.
 
-**Visibility invariant:** map, dashboard, and report queries include rows only from a `completed` batch. An `uploaded`, `validating`, `ready_for_confirmation`, `importing`, or `failed` batch is never partially visible. The prior completed snapshot remains available while a new batch is processed.
+Completion requires all of the following:
+
+- `expected_record_count == validated_record_count`.
+- `validated_record_count == imported_record_count + rejected_record_count`.
+- Persisted imported rows equal `imported_record_count`.
+- Distinct source row keys with error-severity validation issues equal `rejected_record_count`; rejected keys cannot also be persisted as accepted rows.
+- `duplicate_count <= rejected_record_count`.
+
+`ImportBatch.transition_to("completed")` enforces these conditions, and the database checks the count arithmetic. The display query independently rechecks record/issue counts, so a direct status update cannot expose a batch whose persisted content does not reconcile. The count equality means no source rows remain pending.
+
+**Visibility invariant:** map, dashboard, and report queries include rows only from a `completed` batch whose counters and persisted rows/issues reconcile. An `uploaded`, `validating`, `ready_for_confirmation`, `importing`, or `failed` batch is never partially visible. The prior completed snapshot remains available while a new batch is processed.
 
 Import workers write bounded chunks under the new batch ID. Each chunk is transactional; a failure rolls back the current chunk and marks the batch failed, retaining its earlier staged rows and issues for diagnosis. Those staged rows remain hidden. A retry is explicit and idempotent by batch/source-row identity. Stale `validating` or `importing` batches require reconciliation to `failed`; they are not auto-completed or silently deleted. No destructive cleanup is included in Stage 1.
 
 ## Stage-1 scope and deferred work
 
-Implemented in this stage: model definitions and constraints, normalized record/inspection/issue contracts, permission-gate helpers, and this design specification.
+Implemented in Stage 1: model definitions and constraints, normalized record/inspection/issue contracts, permission-gate helpers, and this design specification.
 
-Not implemented: import routes or pages, file parsing/extraction, remote KSRSAC requests, database writes from source adapters, map/dashboard/report integration, source seed rows, real-data import, or migration execution. The additive Alembic revision is prepared separately and must be reviewed before it is applied to any database.
+Implemented in Stage 3: explicit row-accounting fields and completion reconciliation; SQL-side visibility checks; non-blank permission-evidence constraints; batch-local issue identities; and idempotent record/issue persistence helpers for retrying partial batches.
+
+Not implemented: import routes or pages, file parsing/extraction, remote KSRSAC requests, adapter-driven batch processing, map/dashboard/report integration, source seed rows, real-data import, or migration execution. The additive Alembic revision remains unapplied and must be reviewed before it is applied to any database.

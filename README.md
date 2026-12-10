@@ -35,7 +35,7 @@ This is a project problem statement, not a claim that a particular organization 
 | Layer | Technologies |
 |---|---|
 | Server | Python 3.10+ (Python 3.11 recommended), Flask |
-| Persistence | MySQL 8+, Flask-SQLAlchemy, SQLAlchemy ORM, PyMySQL |
+| Persistence | MySQL 8.0.16+ (enforced `CHECK` constraints), Flask-SQLAlchemy, SQLAlchemy ORM, PyMySQL |
 | Migrations | Flask-Migrate and Alembic |
 | Forms and sessions | Flask-WTF/WTForms, Flask-Login |
 | Browser UI | Jinja templates, HTML, custom CSS, vanilla JavaScript |

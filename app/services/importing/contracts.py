@@ -90,8 +90,10 @@ class NormalizedTreeRecord:
             self.source_record_key.strip()
         ):
             raise ValueError("Source record key cannot be empty.")
-        if len(self.source_record_key) > 512:
+        normalized_record_key = self.source_record_key.strip()
+        if len(normalized_record_key) > 512:
             raise ValueError("Source record key cannot exceed 512 characters.")
+        object.__setattr__(self, "source_record_key", normalized_record_key)
 
         latitude = _decimal(self.latitude, "Latitude")
         longitude = _decimal(self.longitude, "Longitude")
@@ -122,6 +124,7 @@ class NormalizedTreeRecord:
         payload = {
             "source_tree_id": self.source_tree_id,
             "original_species_name": self.original_species_name,
+            "normalized_species_name": self.normalized_species_name,
             "source_area_code": self.source_area_code,
             "source_area_name": self.source_area_name,
             "source_area_or_zone": self.source_area_or_zone,
@@ -132,6 +135,7 @@ class NormalizedTreeRecord:
             "census_date": self.census_date,
             "source_status": self.source_status,
             "source_health_status": self.source_health_status,
+            "normalized_health_status": self.normalized_health_status,
             "height_m": self.height_m,
             "trunk_girth_cm": self.trunk_girth_cm,
             "canopy_type": self.canopy_type,
@@ -160,12 +164,82 @@ class ImportIssueData:
     value_excerpt: str | None = None
 
     def __post_init__(self):
-        if not self.code.strip() or not self.message.strip():
+        if (
+            not isinstance(self.code, str)
+            or not self.code.strip()
+            or not isinstance(self.message, str)
+            or not self.message.strip()
+        ):
             raise ValueError("Import issue code and message are required.")
-        if self.severity not in {"error", "warning"}:
+        normalized_code = self.code.strip()
+        normalized_message = self.message.strip()
+        if len(normalized_code) > 64:
+            raise ValueError("Import issue code cannot exceed 64 characters.")
+        if len(normalized_message) > 1000:
+            raise ValueError("Import issue message cannot exceed 1000 characters.")
+        object.__setattr__(self, "code", normalized_code)
+        object.__setattr__(self, "message", normalized_message)
+        if not isinstance(self.severity, str) or self.severity not in {
+            "error",
+            "warning",
+        }:
             raise ValueError("Import issue severity must be 'error' or 'warning'.")
-        if self.row_number is not None and self.row_number < 1:
+        if self.row_number is not None and (
+            not isinstance(self.row_number, int) or self.row_number < 1
+        ):
             raise ValueError("Import issue row number must be positive.")
+        if self.source_record_key is not None:
+            if not isinstance(self.source_record_key, str):
+                raise ValueError("Source record key must be text or None.")
+            if not self.source_record_key.strip():
+                raise ValueError("Source record key cannot be blank.")
+            if len(self.source_record_key.strip()) > 512:
+                raise ValueError("Source record key cannot exceed 512 characters.")
+            object.__setattr__(
+                self, "source_record_key", self.source_record_key.strip()
+            )
+        if self.severity == "error" and self.source_record_key is None:
+            raise ValueError("Rejected records require a source record key.")
+        if self.field_name is not None:
+            if not isinstance(self.field_name, str) or not self.field_name.strip():
+                raise ValueError("Field name must be non-empty text or None.")
+            normalized_field_name = self.field_name.strip()
+            if len(normalized_field_name) > 128:
+                raise ValueError("Field name cannot exceed 128 characters.")
+            object.__setattr__(self, "field_name", normalized_field_name)
+        if self.duplicate_of_record_key is not None:
+            if not isinstance(self.duplicate_of_record_key, str):
+                raise ValueError("Duplicate target key must be text or None.")
+            if not self.duplicate_of_record_key.strip():
+                raise ValueError("Duplicate target key cannot be blank.")
+            object.__setattr__(
+                self,
+                "duplicate_of_record_key",
+                self.duplicate_of_record_key.strip(),
+            )
+        if self.value_excerpt is not None:
+            if not isinstance(self.value_excerpt, str):
+                raise ValueError("Value excerpt must be text or None.")
+            if len(self.value_excerpt) > 512:
+                raise ValueError("Value excerpt cannot exceed 512 characters.")
+
+
+def validation_issue_identity_key(batch_id, issue):
+    if not isinstance(batch_id, int) or batch_id < 1:
+        raise ValueError("A persisted batch ID is required for issue identity.")
+    if not isinstance(issue, ImportIssueData):
+        raise ValueError("Issue identity requires ImportIssueData.")
+    payload = {
+        "batch_id": batch_id,
+        "row_number": issue.row_number if issue.source_record_key is None else None,
+        "source_record_key": issue.source_record_key,
+        "duplicate_of_record_key": issue.duplicate_of_record_key,
+        "severity": issue.severity,
+        "code": issue.code.strip(),
+        "field_name": issue.field_name.strip() if issue.field_name else None,
+    }
+    serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 def source_identity_key(source_key, snapshot_key, source_record_key):
