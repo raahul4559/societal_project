@@ -1454,6 +1454,38 @@ a:focus-visible {
   gap: 12px;
 }
 
+.report-filter-form {
+  grid-template-columns: minmax(190px, 1.3fr) repeat(4, minmax(125px, 0.8fr)) auto;
+}
+
+.report-population-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.report-population-card {
+  min-width: 0;
+}
+
+.report-share-progress {
+  display: block;
+  width: 100%;
+  min-width: 70px;
+  height: 5px;
+  margin-top: 5px;
+  accent-color: var(--forest-700);
+}
+
+.report-empty-state {
+  min-height: 170px;
+}
+
+.report-inventory {
+  margin-top: 16px;
+}
+
 .filter-field,
 .tree-form-field {
   display: grid;
@@ -1483,6 +1515,7 @@ a:focus-visible {
 
 .search-input-wrap input,
 .filter-field select,
+.filter-field input[type="date"],
 .form-input,
 .form-select,
 .form-textarea {
@@ -1497,6 +1530,7 @@ a:focus-visible {
 
 .search-input-wrap input,
 .filter-field select,
+.filter-field input[type="date"],
 .form-input,
 .form-select {
   min-height: 39px;
@@ -2470,7 +2504,8 @@ a:focus-visible {
     --topbar-height: 68px;
   }
 
-  .inventory-filter-form {
+  .inventory-filter-form,
+  .report-filter-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2577,6 +2612,7 @@ a:focus-visible {
   }
 
   .inventory-filter-form,
+  .report-filter-form,
   .tree-map-filters,
   .tree-form-grid,
   .tree-detail-list {
@@ -2598,6 +2634,10 @@ a:focus-visible {
   .inventory-table-heading {
     min-height: 63px;
     padding: 12px 14px;
+  }
+
+  .report-population-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .tree-map-stage {

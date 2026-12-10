@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+
+{% set active_page = "reports" %}
+{% set page_title = "Statistics & Reports" %}
+{% set page_eyebrow = "INVENTORY REPORTS" %}
+{% set page_description = "Filter live tree records and review population summaries from your inventory." %}
+{% set page_action_label = "Download CSV" %}
+{% set page_action_href = url_for(
+  "reports.export_csv",
+  q=filters.search or none,
+  species_id=filters.species_id,
+  area_id=filters.area_id,
+  date_from=filters.date_from.isoformat() if filters.date_from else none,
+  date_to=filters.date_to.isoformat() if filters.date_to else none
+) %}
+{% set page_action_icon = "bi-download" %}
+
+{% block title %}Statistics & Reports | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="inventory-filters" aria-label="Filter reports">
+    <form class="inventory-filter-form report-filter-form"
+          method="get"
+          action="{{ url_for('reports.index') }}">
+      <div class="filter-field filter-search-field">
+        <label for="report-q">Search inventory</label>
+        <div class="search-input-wrap">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input id="report-q"
+                 name="q"
+                 type="search"
+                 maxlength="160"
+                 value="{{ filters.search }}"
+                 placeholder="Tree ID, species, or area">
+        </div>
+      </div>
+      <div class="filter-field">
+        <label for="report-species">Species</label>
+        <select id="report-species" name="species_id">
+          <option value="">All species</option>
+          {% for item in species_options %}
+            <option value="{{ item.id }}"{% if filters.species_id == item.id %} selected{% endif %}>
+              {{ item.common_name or item.scientific_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="report-area">Area</label>
+        <select id="report-area" name="area_id">
+          <option value="">All areas</option>
+          {% for item in area_options %}
+            <option value="{{ item.id }}"{% if filters.area_id == item.id %} selected{% endif %}>
+              {{ item.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="report-date-from">Recorded from</label>
+        <input class="form-input"
+               id="report-date-from"
+               name="date_from"
+               type="date"
+               value="{{ filters.date_from.isoformat() if filters.date_from else '' }}">
+      </div>
+      <div class="filter-field">
+        <label for="report-date-to">Recorded through</label>
+        <input class="form-input"
+               id="report-date-to"
+               name="date_to"
+               type="date"
+               value="{{ filters.date_to.isoformat() if filters.date_to else '' }}">
+      </div>
+      <div class="filter-actions">
+        <button class="button button-primary filter-submit" type="submit">
+          <i class="bi bi-funnel" aria-hidden="true"></i> Apply
+        </button>
+        {% if has_filters %}
+          <a class="filter-reset" href="{{ url_for('reports.index') }}">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="metric-grid report-metrics" aria-label="Report totals">
+    <article class="metric-card">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <span class="metric-trend">Matching records</span>
+      </div>
+      <p class="metric-label">Total tree count</p>
+      <p class="metric-value">{{ total_tree_count }}</p>
+      <p class="metric-footnote">For the selected search and filters</p>
+    </article>
+    <article class="metric-card">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+        <span class="metric-trend">With trees</span>
+      </div>
+      <p class="metric-label">Represented species</p>
+      <p class="metric-value">{{ species_population|length }}</p>
+      <p class="metric-footnote">In the matching records</p>
+    </article>
+    <article class="metric-card">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <span class="metric-trend">With trees</span>
+      </div>
+      <p class="metric-label">Represented areas</p>
+      <p class="metric-value">{{ area_population|length }}</p>
+      <p class="metric-footnote">In the matching records</p>
+    </article>
+  </section>
+
+  <section class="report-population-grid" aria-label="Population summaries">
+    <article class="inventory-surface report-population-card">
+      <div class="inventory-table-heading">
+        <div>
+          <h2>Species-wise population</h2>
+          <p>Counts and share of the matching tree records</p>
+        </div>
+      </div>
+      {% if species_population %}
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Species</th>
+                <th scope="col">Trees</th>
+                <th scope="col">Distribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for species in species_population %}
+                <tr>
+                  <td>
+                    <span class="table-primary-text">{{ species.common_name or species.scientific_name }}</span>
+                    {% if species.common_name %}
+                      <span class="table-secondary-text"><em>{{ species.scientific_name }}</em></span>
+                    {% endif %}
+                  </td>
+                  <td>{{ species.tree_count }}</td>
+                  <td>
+                    <span>{{ "%.1f"|format(species.share_percent) }}%</span>
+                    <progress class="report-share-progress"
+                              value="{{ species.share_percent }}"
+                              max="100"
+                              aria-label="{{ species.common_name or species.scientific_name }} share of tree records"></progress>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty-state report-empty-state">
+          <span class="empty-state-icon"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+          <h3>No species population to report</h3>
+          <p>Matching tree records will appear here once they are available.</p>
+        </div>
+      {% endif %}
+    </article>
+
+    <article class="inventory-surface report-population-card">
+      <div class="inventory-table-heading">
+        <div>
+          <h2>Area-wise population</h2>
+          <p>Counts and share of the matching tree records</p>
+        </div>
+      </div>
+      {% if area_population %}
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Area</th>
+                <th scope="col">Trees</th>
+                <th scope="col">Distribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for area in area_population %}
+                <tr>
+                  <td>
+                    <span class="table-primary-text">{{ area.name }}</span>
+                    <span class="table-secondary-text">{{ area.code }}</span>
+                  </td>
+                  <td>{{ area.tree_count }}</td>
+                  <td>
+                    <span>{{ "%.1f"|format(area.share_percent) }}%</span>
+                    <progress class="report-share-progress"
+                              value="{{ area.share_percent }}"
+                              max="100"
+                              aria-label="{{ area.name }} share of tree records"></progress>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty-state report-empty-state">
+          <span class="empty-state-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+          <h3>No area population to report</h3>
+          <p>Matching tree records will appear here once they are available.</p>
+        </div>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="inventory-surface report-inventory" aria-labelledby="report-inventory-heading">
+    <div class="inventory-table-heading">
+      <div>
+        <h2 id="report-inventory-heading">Complete tree inventory</h2>
+        <p>{{ pagination.total }} matching {{ "record" if pagination.total == 1 else "records" }}</p>
+      </div>
+      <a class="text-link"
+         href="{{ url_for(
+           'reports.export_csv',
+           q=filters.search or none,
+           species_id=filters.species_id,
+           area_id=filters.area_id,
+           date_from=filters.date_from.isoformat() if filters.date_from else none,
+           date_to=filters.date_to.isoformat() if filters.date_to else none
+         ) }}">
+        <i class="bi bi-download" aria-hidden="true"></i> Export matching records
+      </a>
+    </div>
+
+    {% if pagination.items %}
+      <div class="table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Tree ID</th>
+              <th scope="col">Species</th>
+              <th scope="col">Area</th>
+              <th scope="col">Coordinates</th>
+              <th scope="col">Date recorded</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tree in pagination.items %}
+              <tr>
+                <td>
+                  <a class="tree-code-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}">
+                    {{ tree.tree_code }}
+                  </a>
+                </td>
+                <td>
+                  <span class="table-primary-text">{{ tree.species.common_name or tree.species.scientific_name }}</span>
+                  {% if tree.species.common_name %}
+                    <span class="table-secondary-text"><em>{{ tree.species.scientific_name }}</em></span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="table-primary-text">{{ tree.area.name }}</span>
+                  <span class="table-secondary-text">{{ tree.area.code }}</span>
+                </td>
+                <td class="coordinate-cell">{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</td>
+                <td class="date-cell">{{ tree.date_recorded.strftime("%b %d, %Y") }}</td>
+                <td>{{ tree.inventory_status|replace("_", " ")|title }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if pagination.pages > 1 %}
+        <nav class="pagination-nav" aria-label="Report pages">
+          <span class="pagination-summary">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+          <div class="pagination-controls">
+            {% if pagination.has_prev %}
+              <a class="pagination-button"
+                 href="{{ url_for('reports.index', q=filters.search or none, species_id=filters.species_id, area_id=filters.area_id, date_from=filters.date_from.isoformat() if filters.date_from else none, date_to=filters.date_to.isoformat() if filters.date_to else none, page=pagination.prev_num) }}"
+                 aria-label="Previous page">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+            {% for page_number in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+              {% if page_number %}
+                {% if page_number == pagination.page %}
+                  <span class="pagination-button is-current" aria-current="page">{{ page_number }}</span>
+                {% else %}
+                  <a class="pagination-button"
+                     href="{{ url_for('reports.index', q=filters.search or none, species_id=filters.species_id, area_id=filters.area_id, date_from=filters.date_from.isoformat() if filters.date_from else none, date_to=filters.date_to.isoformat() if filters.date_to else none, page=page_number) }}">
+                    {{ page_number }}
+                  </a>
+                {% endif %}
+              {% else %}
+                <span class="pagination-gap" aria-hidden="true">&hellip;</span>
+              {% endif %}
+            {% endfor %}
+            {% if pagination.has_next %}
+              <a class="pagination-button"
+                 href="{{ url_for('reports.index', q=filters.search or none, species_id=filters.species_id, area_id=filters.area_id, date_from=filters.date_from.isoformat() if filters.date_from else none, date_to=filters.date_to.isoformat() if filters.date_to else none, page=pagination.next_num) }}"
+                 aria-label="Next page">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="inventory-empty-state report-empty-state">
+        <span class="empty-state-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <h3>{{ "No trees match these filters" if has_filters else "No tree records yet" }}</h3>
+        <p>
+          {% if has_filters %}
+            Try changing your search or clearing the selected filters.
+          {% else %}
+            Add tree records to start generating inventory reports.
+          {% endif %}
+        </p>
+        {% if has_filters %}
+          <a class="button button-secondary" href="{{ url_for('reports.index') }}">Clear filters</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
