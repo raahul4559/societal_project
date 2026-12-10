@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.extensions import db
+from app.import_constants import DUPLICATE_ISSUE_CODE
 from app.models import (
     DataSource,
     ImportBatch,
@@ -26,6 +27,19 @@ class ImportRetryConflict(ValueError):
 class PersistenceResult:
     record: ImportedTreeRecord | ImportValidationIssue
     created: bool
+
+
+def _refresh_duplicate_count(batch):
+    batch.duplicate_count = db.session.scalar(
+        select(
+            func.count(
+                func.distinct(ImportValidationIssue.issue_key)
+            )
+        ).where(
+            ImportValidationIssue.import_batch_id == batch.id,
+            ImportValidationIssue.code == DUPLICATE_ISSUE_CODE,
+        )
+    ) or 0
 
 
 def _lock_batch(batch, allowed_statuses):
@@ -161,6 +175,7 @@ def persist_validation_issue_once(batch, issue_data):
             raise ImportRetryConflict(
                 "The retried validation issue differs from the recorded issue."
             )
+        _refresh_duplicate_count(batch)
         return PersistenceResult(existing, created=False)
 
     if issue_data.severity == "error":
@@ -209,4 +224,5 @@ def persist_validation_issue_once(batch, issue_data):
     )
     db.session.add(issue)
     db.session.flush()
+    _refresh_duplicate_count(batch)
     return PersistenceResult(issue, created=True)

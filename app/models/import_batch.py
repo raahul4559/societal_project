@@ -35,6 +35,26 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             name="uq_import_batches_source_snapshot",
         ),
         db.UniqueConstraint("storage_key", name="uq_import_batches_storage_key"),
+        db.UniqueConstraint(
+            "inspection_manifest_id",
+            name="uq_import_batches_inspection_manifest",
+        ),
+        db.ForeignKeyConstraint(
+            [
+                "inspection_manifest_id",
+                "source_id",
+                "snapshot_key",
+                "expected_record_count",
+            ],
+            [
+                "source_inspection_manifests.id",
+                "source_inspection_manifests.source_id",
+                "source_inspection_manifests.snapshot_key",
+                "source_inspection_manifests.total_source_records",
+            ],
+            name="fk_import_batches_inspection_binding",
+            ondelete="RESTRICT",
+        ),
         db.CheckConstraint(
             "status IN ('uploaded', 'validating', 'ready_for_confirmation', "
             "'importing', 'completed', 'failed')",
@@ -47,6 +67,10 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             name="ck_import_batches_nonnegative_counts",
         ),
         db.CheckConstraint(
+            "version_id > 0",
+            name="ck_import_batches_version_positive",
+        ),
+        db.CheckConstraint(
             "validated_record_count <= expected_record_count",
             name="ck_import_batches_validated_not_over_expected",
         ),
@@ -54,10 +78,6 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             "imported_record_count + rejected_record_count <= "
             "validated_record_count",
             name="ck_import_batches_accounted_not_over_validated",
-        ),
-        db.CheckConstraint(
-            "duplicate_count <= rejected_record_count",
-            name="ck_import_batches_duplicates_not_over_rejected",
         ),
         db.CheckConstraint(
             "status != 'completed' OR "
@@ -105,20 +125,29 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
         ),
         nullable=False,
     )
+    inspection_manifest_id = db.Column(
+        db.BigInteger().with_variant(
+            mysql.BIGINT(unsigned=True), "mysql"
+        ),
+        db.ForeignKey(
+            "source_inspection_manifests.id",
+            ondelete="RESTRICT",
+            name="fk_import_batches_inspection_manifest_id_source_inspection_manifests",
+        ),
+        nullable=False,
+    )
     status = db.Column(
         db.String(32), nullable=False, default="uploaded", server_default="uploaded"
     )
     original_filename = db.Column(db.String(255))
     storage_key = db.Column(db.String(255))
-    snapshot_key = db.Column(db.String(64))
+    snapshot_key = db.Column(db.String(64), nullable=False)
     source_version = db.Column(db.String(160))
     source_published_on = db.Column(db.Date)
     census_start_date = db.Column(db.Date)
     census_end_date = db.Column(db.Date)
     source_metadata = db.Column(db.JSON)
-    expected_record_count = db.Column(
-        db.Integer, nullable=False, default=0, server_default="0"
-    )
+    expected_record_count = db.Column(db.Integer, nullable=False, server_default="0")
     validated_record_count = db.Column(
         db.Integer, nullable=False, default=0, server_default="0"
     )
@@ -135,9 +164,17 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
     confirmed_at = db.Column(db.DateTime)
     completed_at = db.Column(db.DateTime)
     error_summary = db.Column(db.Text)
+    version_id = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+
+    __mapper_args__ = {"version_id_col": version_id}
 
     source = db.relationship("DataSource", back_populates="batches")
     uploaded_by = db.relationship("Admin", back_populates="import_batches")
+    inspection_manifest = db.relationship(
+        "SourceInspectionManifest",
+        back_populates="batch",
+        foreign_keys=[inspection_manifest_id],
+    )
     records = db.relationship(
         "ImportedTreeRecord",
         back_populates="batch",
@@ -174,7 +211,7 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
             raise ValueError(f"{key} must be a non-negative 32-bit integer.")
         return value
 
-    def transition_to(self, status, *, at=None):
+    def transition_to(self, status, *, at=None, _confirmation_verified=False):
         if status not in IMPORT_BATCH_STATUSES:
             raise ValueError(
                 f"Import status must be one of: {', '.join(sorted(IMPORT_BATCH_STATUSES))}."
@@ -184,6 +221,10 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
         if status not in IMPORT_BATCH_TRANSITIONS[self.status]:
             raise ValueError(
                 f"Import batch cannot transition from {self.status} to {status}."
+            )
+        if status == "importing" and not _confirmation_verified:
+            raise ValueError(
+                "Use confirm_import_batch() to verify the inspected file before importing."
             )
 
         transition_time = at or utcnow()
@@ -201,6 +242,11 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
 
             assert_batch_complete(self)
             self.completed_at = transition_time
+        trail = getattr(self, "_status_transition_trail", None)
+        if trail is None:
+            trail = []
+            self._status_transition_trail = trail
+        trail.append((self.status, status))
         self.status = status
 
     @validates("snapshot_key")

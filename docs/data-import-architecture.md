@@ -1,7 +1,7 @@
 # TreeTrack data-import domain design
 
-**Stage:** 1 — design and preparation; Stage 3 — integrity safeguards
-**Status:** Domain models, integrity checks, and idempotent persistence helpers are implemented. No import route, parser, service client, source seed row, or data ingestion is enabled.
+**Stage:** 1 — design and preparation; Stage 3 — integrity safeguards; Stage 3.2 — manifest and lifecycle hardening
+**Status:** Domain models, source inspection manifests, integrity checks, and idempotent persistence helpers are implemented. No import route, concrete parser, service client, source seed row, or data ingestion is enabled.
 
 ## Design boundary
 
@@ -30,18 +30,34 @@ One row describes a separately governed source.
 
 ### `import_batches`
 
-One row represents an uploaded source snapshot or a bounded REST extraction attempt.
+One row represents an uploaded source snapshot or a bounded REST extraction attempt and is bound to exactly one finalized `SourceInspectionManifest`.
 
 | Column group | Meaning / rule |
 |---|---|
 | Source and operator | Required `source_id` and `uploaded_by_id`; both are protected by `RESTRICT` foreign keys. |
 | Input provenance | `original_filename` is display-only, `storage_key` is a unique opaque private-storage key, and `source_version` is nullable. Never use a supplied filename as a filesystem path. |
-| Snapshot | `snapshot_key` is nullable until known, then a lowercase SHA-256 digest. It is unique with `source_id`; exact reuploads are idempotent and can resolve to the previous batch. For a file, hash the untouched original bytes. For a permitted REST snapshot, hash a deterministic manifest of the ordered captured page content, not just the current count or request time. |
+| Snapshot | `snapshot_key` is a required lowercase SHA-256 digest copied from the finalized inspection. It is unique with `source_id`; exact reuploads resolve to the existing snapshot. A composite database foreign key binds manifest ID, source, snapshot, and expected count. The current finalization service is file-backed and uses the untouched file SHA-256 as both file and snapshot identity. |
 | Source dates | `source_published_on`, `census_start_date`, `census_end_date` are nullable. A database check rejects reversed census ranges. Import time is not a substitute. |
 | Inspection metadata | `source_metadata` is JSON for detected format, fields, CRS, service layer/version, and other verified metadata. |
-| Lifecycle and counters | `status`; non-negative `expected_record_count`, `validated_record_count`, `imported_record_count`, `rejected_record_count`, and `duplicate_count`; `started_at`, `confirmed_at`, `completed_at`, and `error_summary`. Validation counts rows with a final accept/reject decision. Every validated row must be either persisted or rejected; duplicate count is a subset of rejected records. |
+| Lifecycle and counters | `expected_record_count` is derived from the manifest's `total_source_records`, not caller-supplied. `validated_record_count`, `imported_record_count`, and `rejected_record_count` account for every source record. `duplicate_count` is derived from distinct persisted canonical duplicate issue keys and may include warning-level duplicates that were retained. |
 
 The batch has many imported records and validation issues. Deleting a batch with dependent rows is restricted; failed/incomplete batches are retained for audit rather than silently removed.
+
+ORM flush validation enforces the authoritative transition graph, including direct ORM status assignments. New batches must start `uploaded`; entering `importing` must use `confirm_import_batch()`, which recomputes the original file fingerprint and checks the supplied snapshot key. SQLAlchemy version columns reject stale ORM updates.
+
+ORM guards do not protect against arbitrary SQL updates to `import_batches.status`; lifecycle transition triggers are not installed. Completed-batch visibility still independently checks the manifest, counters, persisted records, rejected issues, and duplicate issue count.
+
+### `source_inspection_manifests`
+
+One immutable manifest captures a completed inspection of one file-backed source snapshot:
+
+| Column group | Meaning / rule |
+|---|---|
+| File provenance | `original_filename`, `file_sha256`, and `file_size_bytes` describe the original file. The filename is metadata, never a storage path. The current snapshot identity is the file SHA-256. |
+| Record accounting | `total_source_records` is derived by consuming the complete parser candidate stream; each candidate is classified exactly once into `accepted_candidate_count` or `rejected_candidate_count`. Total equals accepted plus rejected, including malformed/rejected candidates. |
+| Inspection provenance | `parser_version`, `adapter_version`, `inspected_at`, and `status` record the inspection operation. Only finalized manifests can be bound to a batch. A failed/incomplete candidate iterator creates no finalized manifest. |
+
+`create_finalized_inspection_manifest()` consumes the entire candidate iterator and hashes the file before and after the operation. It refuses to finalize if parsing raises, an outcome is not explicitly accepted/rejected, or the file changes during inspection. A finalized manifest cannot be updated or deleted through the ORM; the additive migration also installs MySQL/SQLite triggers that reject direct SQL update/delete attempts against finalized manifests. An import batch has a unique manifest FK plus a composite FK binding manifest ID, source, snapshot, and total count.
 
 ### `imported_tree_records`
 
@@ -72,7 +88,7 @@ One row records a validation warning, rejection, or duplicate/conflict finding:
 
 `NormalizedTreeRecord` in `app/services/importing/contracts.py` is the source-independent row contract. It preserves source-local identity and original species/area/status values, can carry verified normalized values, and permits absent coordinates/dates without filling them. Coordinates, when present, are finite WGS84 decimal degrees and must occur as a pair. It carries source CRS, source geometry, source attributes, and optional measurements. Its `content_fingerprint` is deterministic over source content; `source_identity_key()` is deterministic over source, snapshot, and row identity.
 
-`SourceInspection` records verified fields, format, CRS, counts, dates, version, notes, and snapshot key. `ImportIssueData` is the in-memory counterpart of a persisted validation issue.
+`SourceInspection` records verified fields, format, CRS, counts, dates, version, notes, and snapshot key. `InspectionCandidateResult` carries one parser outcome into the manifest counter. `ImportIssueData` is the in-memory counterpart of a persisted validation issue.
 
 ### OpenCity file adapter
 
@@ -97,8 +113,9 @@ The app must call `require_source_ingestion()` before either adapter method and 
 1. **Repeated import of the same snapshot:** compare `DataSource` plus the 64-character snapshot key. A completed exact snapshot is reported as already imported; a failed batch can be explicitly retried in place. The unique constraint is the final race-safe guard.
 2. **Repeated row key inside a snapshot:** use the batch/source-row unique constraint. Record a validation issue rather than silently dropping a conflicting row.
 3. **Repeated source tree ID:** preserve every source row and report a duplicate/conflict. Never make `source_tree_id` unique. For KSRSAC, use `OBJECTID` as the row key if verified by that adapter; retain `KGISTreeID` separately.
-4. **Exact-content duplicates with different row keys:** compare `record_fingerprint` and report candidates. Do not automatically merge unless a source-specific, reviewed rule establishes equivalence.
-5. **Cross-source matches:** do not deduplicate across OpenCity and KSRSAC using IDs, coordinates, or names alone. Any future match is an explicit reconciliation decision, with both source records and provenance retained.
+4. **Canonical duplicate issues:** use `duplicate_source_record` with distinct `source_record_key` and `duplicate_of_record_key` values. `duplicate_count` is derived from distinct persisted `issue_key` values for this code. Retrying the same issue does not increment it; warning duplicates may remain accepted and are not counted as rejected unless an error issue also rejects that row.
+5. **Exact-content duplicates with different row keys:** compare `record_fingerprint` and report candidates. Do not automatically merge unless a source-specific, reviewed rule establishes equivalence.
+6. **Cross-source matches:** do not deduplicate across OpenCity and KSRSAC using IDs, coordinates, or names alone. Any future match is an explicit reconciliation decision, with both source records and provenance retained.
 
 If a source has no stable row identifier, the adapter may derive a row key from the original snapshot identity and source row ordinal. That key is import bookkeeping, not a fabricated tree ID or source attribute.
 
@@ -120,13 +137,18 @@ ready_for_confirmation -> validating (re-preview before confirmation)
 
 Completion requires all of the following:
 
+- A finalized manifest matches the batch's source, snapshot, and expected count.
 - `expected_record_count == validated_record_count`.
 - `validated_record_count == imported_record_count + rejected_record_count`.
+- `imported_record_count <= accepted_candidate_count` and
+  `rejected_record_count >= rejected_candidate_count`.
 - Persisted imported rows equal `imported_record_count`.
 - Distinct source row keys with error-severity validation issues equal `rejected_record_count`; rejected keys cannot also be persisted as accepted rows.
-- `duplicate_count <= rejected_record_count`.
+- `duplicate_count` exactly equals the distinct canonical duplicate issue keys.
 
-`ImportBatch.transition_to("completed")` enforces these conditions, and the database checks the count arithmetic. The display query independently rechecks record/issue counts, so a direct status update cannot expose a batch whose persisted content does not reconcile. The count equality means no source rows remain pending.
+Completion is checked by `transition_to("completed")` and by a SQLAlchemy `after_flush_postexec` guard, including direct ORM status assignment. The database checks count arithmetic and the composite FK ties expected count to its manifest. The display query independently rechecks persisted record, issue, and manifest counts. This blocks an incomplete or inconsistent ORM-persisted batch from becoming visible.
+
+**Database limitation:** the transition graph is an ORM flush invariant with optimistic versioning, not a MySQL trigger. Privileged raw SQL or SQLAlchemy bulk operations can still assign an otherwise allowed status directly; the database status check and completed-batch read query do not enforce the complete legal transition graph. Do not advance lifecycle status outside the ORM transition service. Finalized-manifest semantic completeness likewise depends on the trusted inspection service; database checks enforce static count/fingerprint invariants, not that a parser actually exhausted the source.
 
 **Visibility invariant:** map, dashboard, and report queries include rows only from a `completed` batch whose counters and persisted rows/issues reconcile. An `uploaded`, `validating`, `ready_for_confirmation`, `importing`, or `failed` batch is never partially visible. The prior completed snapshot remains available while a new batch is processed.
 
@@ -138,4 +160,6 @@ Implemented in Stage 1: model definitions and constraints, normalized record/ins
 
 Implemented in Stage 3: explicit row-accounting fields and completion reconciliation; SQL-side visibility checks; non-blank permission-evidence constraints; batch-local issue identities; and idempotent record/issue persistence helpers for retrying partial batches.
 
-Not implemented: import routes or pages, file parsing/extraction, remote KSRSAC requests, adapter-driven batch processing, map/dashboard/report integration, source seed rows, real-data import, or migration execution. The additive Alembic revision remains unapplied and must be reviewed before it is applied to any database.
+Implemented in Stage 3.2: immutable file inspection manifests and batch binding; expected counts derived from full-stream inspection; file/snapshot fingerprint verification before confirmation; ORM flush-bound transition enforcement with optimistic versioning; canonical duplicate issue counting and completion reconciliation.
+
+Not implemented: import routes or pages, concrete file parsing/extraction, remote KSRSAC requests, adapter-driven batch processing, map/dashboard/report integration, source seed rows, real-data import, or migration execution. The additive Alembic revision was not applied by this task. The actual persistent database migration state was not queried and remains unknown.

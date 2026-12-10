@@ -79,6 +79,11 @@ class DataSource(IdMixin, TimestampMixin, db.Model):
         back_populates="source",
         passive_deletes="all",
     )
+    inspection_manifests = db.relationship(
+        "SourceInspectionManifest",
+        back_populates="source",
+        passive_deletes="all",
+    )
     reuse_verified_by = db.relationship(
         "Admin",
         foreign_keys=[reuse_verified_by_id],

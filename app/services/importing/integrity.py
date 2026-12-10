@@ -1,7 +1,13 @@
 from sqlalchemy import and_, func, or_, select
 
 from app.extensions import db
-from app.models import ImportBatch, ImportValidationIssue, ImportedTreeRecord
+from app.import_constants import DUPLICATE_ISSUE_CODE
+from app.models import (
+    ImportBatch,
+    ImportValidationIssue,
+    ImportedTreeRecord,
+    SourceInspectionManifest,
+)
 
 
 class BatchCompletionError(ValueError):
@@ -35,6 +41,17 @@ def fully_accounted_batch_ids_statement():
         .group_by(ImportValidationIssue.import_batch_id)
         .subquery()
     )
+    duplicate_counts = (
+        select(
+            ImportValidationIssue.import_batch_id.label("batch_id"),
+            func.count(
+                func.distinct(ImportValidationIssue.issue_key)
+            ).label("duplicate_count"),
+        )
+        .where(ImportValidationIssue.code == DUPLICATE_ISSUE_CODE)
+        .group_by(ImportValidationIssue.import_batch_id)
+        .subquery()
+    )
     missing_rejection_keys = (
         select(ImportValidationIssue.import_batch_id)
         .where(
@@ -63,9 +80,23 @@ def fully_accounted_batch_ids_statement():
 
     return (
         select(ImportBatch.id)
+        .join(
+            SourceInspectionManifest,
+            SourceInspectionManifest.id == ImportBatch.inspection_manifest_id,
+        )
         .outerjoin(record_counts, record_counts.c.batch_id == ImportBatch.id)
         .outerjoin(rejected_counts, rejected_counts.c.batch_id == ImportBatch.id)
+        .outerjoin(duplicate_counts, duplicate_counts.c.batch_id == ImportBatch.id)
         .where(
+            SourceInspectionManifest.status == "finalized",
+            ImportBatch.source_id == SourceInspectionManifest.source_id,
+            ImportBatch.snapshot_key == SourceInspectionManifest.snapshot_key,
+            ImportBatch.expected_record_count
+            == SourceInspectionManifest.total_source_records,
+            ImportBatch.imported_record_count
+            <= SourceInspectionManifest.accepted_candidate_count,
+            ImportBatch.rejected_record_count
+            >= SourceInspectionManifest.rejected_candidate_count,
             ImportBatch.expected_record_count == ImportBatch.validated_record_count,
             ImportBatch.validated_record_count
             == ImportBatch.imported_record_count + ImportBatch.rejected_record_count,
@@ -73,7 +104,8 @@ def fully_accounted_batch_ids_statement():
             == func.coalesce(record_counts.c.record_count, 0),
             ImportBatch.rejected_record_count
             == func.coalesce(rejected_counts.c.record_count, 0),
-            ImportBatch.duplicate_count <= ImportBatch.rejected_record_count,
+            ImportBatch.duplicate_count
+            == func.coalesce(duplicate_counts.c.duplicate_count, 0),
             ImportBatch.id.not_in(missing_rejection_keys),
             ImportBatch.id.not_in(overlapping_rejections),
         )
@@ -99,5 +131,6 @@ def assert_batch_complete(batch, *, session=None):
     if batch_id is None:
         raise BatchCompletionError(
             "Batch cannot complete: expected, validated, imported, rejected, "
-            "persisted records, and rejection issues do not reconcile."
+            "inspection, persisted rows, rejection issues, and duplicate issues "
+            "do not reconcile."
         )

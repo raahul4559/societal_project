@@ -1,6 +1,7 @@
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import validates
 
+from app.import_constants import DUPLICATE_ISSUE_CODE
 from app.extensions import db
 from app.models.base import IdMixin, utcnow
 
@@ -29,6 +30,12 @@ class ImportValidationIssue(IdMixin, db.Model):
             f"(source_record_key IS NOT NULL AND {_NONBLANK_SOURCE_KEY_SQL})",
             name="ck_import_validation_issues_error_row_key",
         ),
+        db.CheckConstraint(
+            f"code != '{DUPLICATE_ISSUE_CODE}' OR "
+            "(source_record_key IS NOT NULL AND duplicate_of_record_key IS NOT NULL "
+            "AND source_record_key != duplicate_of_record_key)",
+            name="ck_import_validation_issues_duplicate_keys",
+        ),
         db.UniqueConstraint(
             "import_batch_id",
             "issue_key",
@@ -43,6 +50,12 @@ class ImportValidationIssue(IdMixin, db.Model):
             "ix_import_validation_issues_batch_row",
             "import_batch_id",
             "row_number",
+        ),
+        db.Index(
+            "ix_import_validation_issues_batch_code_key",
+            "import_batch_id",
+            "code",
+            "issue_key",
         ),
     )
 

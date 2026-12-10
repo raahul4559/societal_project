@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterator, Mapping, Protocol
 
+from app.import_constants import DUPLICATE_ISSUE_CODE
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SOURCE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -216,6 +217,14 @@ class ImportIssueData:
                 self,
                 "duplicate_of_record_key",
                 self.duplicate_of_record_key.strip(),
+            )
+        if self.code == DUPLICATE_ISSUE_CODE and (
+            self.source_record_key is None
+            or self.duplicate_of_record_key is None
+            or self.source_record_key == self.duplicate_of_record_key
+        ):
+            raise ValueError(
+                "Duplicate issues require distinct source and duplicate-target keys."
             )
         if self.value_excerpt is not None:
             if not isinstance(self.value_excerpt, str):
