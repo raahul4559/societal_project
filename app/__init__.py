@@ -6,6 +6,7 @@ from flask_login import current_user
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
+from app.services.dashboard_analytics import get_dashboard_data
 from app.seed import register_cli_commands
 from app.auth import auth_blueprint
 from app.areas import areas_blueprint
@@ -82,6 +83,6 @@ def create_app(config_object=None):
 
     @app.get("/")
     def dashboard():
-        return render_template("dashboard.html")
+        return render_template("dashboard.html", **get_dashboard_data())
 
     return app

@@ -2,122 +2,294 @@
 
 {% set active_page = "dashboard" %}
 {% set page_title = "Dashboard" %}
-{% set page_eyebrow = "OVERVIEW" %}
-{% set page_description = "A clear view of your urban forest, all in one place." %}
+{% set page_eyebrow = "LIVE INVENTORY" %}
+{% set page_description = "A real-time summary of the trees, species, and areas in your database." %}
 
 {% block title %}Dashboard | TreeTrack{% endblock %}
 
 {% block content %}
   {% include "partials/_page_header.html" %}
 
-  <section class="welcome-banner" aria-labelledby="welcome-title">
-    <div class="welcome-content">
-      <span class="welcome-label"><i class="bi bi-sun" aria-hidden="true"></i> YOUR CITY CANOPY</span>
-      <h2 id="welcome-title">Every tree tells a story.</h2>
-      <p>Keep track of the trees in your care, explore your green spaces, and make informed decisions for a healthier urban forest.</p>
-      <a class="button button-light" href="/trees">
-        Explore tree inventory <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
-      </a>
-    </div>
-    <div class="welcome-art" aria-hidden="true">
-      <span class="canopy canopy-back"></span>
-      <span class="canopy canopy-mid"></span>
-      <span class="canopy canopy-front"></span>
-      <span class="canopy-trunk"></span>
-      <span class="canopy-ground"></span>
-    </div>
-  </section>
-
-  <section class="section-block" aria-labelledby="snapshot-heading">
-    <div class="section-heading">
-      <div>
-        <h2 id="snapshot-heading">Your forest at a glance</h2>
-        <p>Key figures from your tree inventory</p>
+  <section class="metric-grid dashboard-metrics" aria-label="Inventory summary">
+    <article class="metric-card" data-dashboard-stat="trees">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <span class="metric-trend">All records</span>
       </div>
-      <a class="text-link" href="/reports">View reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-    </div>
-    <div class="metric-grid">
-      <article class="metric-card">
-        <div class="metric-topline">
-          <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
-          <span class="metric-trend"><i class="bi bi-activity" aria-hidden="true"></i> Inventory</span>
-        </div>
-        <p class="metric-label">Trees recorded</p>
-        <p class="metric-value">{{ (dashboard_stats|default({})).tree_count|default("—") }}</p>
-        <p class="metric-footnote">Across all managed areas</p>
-      </article>
-      <article class="metric-card">
-        <div class="metric-topline">
-          <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
-          <span class="metric-trend"><i class="bi bi-collection" aria-hidden="true"></i> Diversity</span>
-        </div>
-        <p class="metric-label">Species tracked</p>
-        <p class="metric-value">{{ (dashboard_stats|default({})).species_count|default("—") }}</p>
-        <p class="metric-footnote">In your species catalog</p>
-      </article>
-      <article class="metric-card">
-        <div class="metric-topline">
-          <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
-          <span class="metric-trend"><i class="bi bi-map" aria-hidden="true"></i> Coverage</span>
-        </div>
-        <p class="metric-label">Managed areas</p>
-        <p class="metric-value">{{ (dashboard_stats|default({})).area_count|default("—") }}</p>
-        <p class="metric-footnote">Connected to your inventory</p>
-      </article>
-      <article class="metric-card">
-        <div class="metric-topline">
-          <span class="metric-icon metric-icon-blue"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></span>
-          <span class="metric-trend"><i class="bi bi-calendar3" aria-hidden="true"></i> Monitoring</span>
-        </div>
-        <p class="metric-label">Recent observations</p>
-        <p class="metric-value">{{ (dashboard_stats|default({})).observation_count|default("—") }}</p>
-        <p class="metric-footnote">Tree health and field notes</p>
-      </article>
-    </div>
+      <p class="metric-label">Total trees</p>
+      <p class="metric-value">{{ dashboard_stats.total_trees }}</p>
+      <p class="metric-footnote">In the tree inventory</p>
+    </article>
+    <article class="metric-card" data-dashboard-stat="species">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+        <span class="metric-trend">Diversity</span>
+      </div>
+      <p class="metric-label">Total species</p>
+      <p class="metric-value">{{ dashboard_stats.total_species }}</p>
+      <p class="metric-footnote">In the species catalog</p>
+    </article>
+    <article class="metric-card" data-dashboard-stat="areas">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <span class="metric-trend">Coverage</span>
+      </div>
+      <p class="metric-label">Total areas</p>
+      <p class="metric-value">{{ dashboard_stats.total_areas }}</p>
+      <p class="metric-footnote">In the areas catalog</p>
+    </article>
+    <article class="metric-card" data-dashboard-stat="recent-trees">
+      <div class="metric-topline">
+        <span class="metric-icon metric-icon-blue"><i class="bi bi-calendar-plus" aria-hidden="true"></i></span>
+        <span class="metric-trend">Last {{ dashboard_stats.recent_days }} days</span>
+      </div>
+      <p class="metric-label">Recently added trees</p>
+      <p class="metric-value">{{ dashboard_stats.recent_trees }}</p>
+      <p class="metric-footnote">Based on database creation dates</p>
+    </article>
   </section>
 
-  <section class="section-block dashboard-lower" aria-label="Explore TreeTrack">
-    <article class="surface-card map-preview-card">
+  <section class="quick-actions" aria-labelledby="quick-actions-heading">
+    <div>
+      <h2 id="quick-actions-heading">Quick actions</h2>
+      <p>Continue managing your urban forest.</p>
+    </div>
+    <nav aria-label="Dashboard quick actions">
+      <a class="button button-primary" href="{{ url_for('trees.create') }}">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Add a tree
+      </a>
+      <a class="button button-secondary" href="{{ url_for('trees.index') }}">
+        <i class="bi bi-list-ul" aria-hidden="true"></i> Tree inventory
+      </a>
+      <a class="button button-secondary" href="{{ url_for('map.index') }}">
+        <i class="bi bi-map" aria-hidden="true"></i> Open map
+      </a>
+    </nav>
+  </section>
+
+  <section class="dashboard-chart-grid" aria-label="Tree analytics">
+    <article class="surface-card dashboard-chart-card">
       <div class="section-heading">
         <div>
-          <h2>Explore your canopy</h2>
-          <p>See how your managed trees are distributed</p>
+          <h2>Species-wise tree distribution</h2>
+          <p>Registered tree records for each species</p>
         </div>
-        <a class="icon-link" href="{{ url_for('map.index') }}" aria-label="Open interactive map"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        <span class="chart-unit">TREES</span>
       </div>
-      <a class="map-placeholder" href="{{ url_for('map.index') }}">
-        <span class="map-placeholder-grid" aria-hidden="true"></span>
-        <span class="map-preview-label"><i class="bi bi-map" aria-hidden="true"></i> View database-backed map</span>
-      </a>
+      <div class="dashboard-chart-wrap">
+        <canvas id="species-distribution-chart"
+                role="img"
+                aria-label="Bar chart showing tree counts by species"
+                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+        <p class="chart-empty-state"
+           data-chart-empty="species"
+           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+          Add tree records to see species distribution.
+        </p>
+      </div>
+      <ul class="visually-hidden" aria-label="Species distribution values">
+        {% for item in chart_data.species.labels %}
+          <li>{{ item }}: {{ chart_data.species.counts[loop.index0] }} trees</li>
+        {% endfor %}
+      </ul>
     </article>
 
-    <article class="surface-card activity-card">
+    <article class="surface-card dashboard-chart-card">
       <div class="section-heading">
         <div>
-          <h2>Recent activity</h2>
-          <p>Latest updates from your team</p>
+          <h2>Area-wise tree population</h2>
+          <p>Registered tree records for each managed area</p>
         </div>
-        <span class="activity-period">LATEST</span>
+        <span class="chart-unit">TREES</span>
       </div>
-      {% if recent_activity|default([]) %}
-        <ol class="activity-list">
-          {% for activity in recent_activity %}
-            <li class="activity-item">
-              <span class="activity-icon"><i class="bi {{ activity.icon|default('bi-check2') }}" aria-hidden="true"></i></span>
-              <div class="activity-copy">
-                <p>{{ activity.description }}</p>
-                <time{% if activity.datetime|default(none) %} datetime="{{ activity.datetime }}"{% endif %}>{{ activity.time_label }}</time>
+      <div class="dashboard-chart-wrap">
+        <canvas id="area-population-chart"
+                role="img"
+                aria-label="Bar chart showing tree counts by area"
+                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+        <p class="chart-empty-state"
+           data-chart-empty="areas"
+           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+          Add tree records and managed areas to see area population.
+        </p>
+      </div>
+      <ul class="visually-hidden" aria-label="Area population values">
+        {% for item in chart_data.areas.labels %}
+          <li>{{ item }}: {{ chart_data.areas.counts[loop.index0] }} trees</li>
+        {% endfor %}
+      </ul>
+    </article>
+
+    <article class="surface-card dashboard-chart-card dashboard-chart-card-wide">
+      <div class="section-heading">
+        <div>
+          <h2>Tree population percentages</h2>
+          <p>Each species’ share of all registered tree records</p>
+        </div>
+        <span class="chart-unit">SHARE</span>
+      </div>
+      <div class="dashboard-chart-wrap dashboard-doughnut-wrap">
+        <canvas id="population-share-chart"
+                role="img"
+                aria-label="Doughnut chart showing percentage of trees by species"
+                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+        <p class="chart-empty-state"
+           data-chart-empty="shares"
+           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+          Population percentages will appear when tree records are added.
+        </p>
+      </div>
+      <ul class="visually-hidden" aria-label="Species population percentages">
+        {% for item in chart_data.species.labels %}
+          <li>{{ item }}: {{ chart_data.species.percentages[loop.index0] }} percent</li>
+        {% endfor %}
+      </ul>
+    </article>
+  </section>
+
+  <section class="dashboard-detail-grid" aria-label="Inventory details">
+    <article class="surface-card dashboard-list-card">
+      <div class="section-heading">
+        <div>
+          <h2>Recently registered trees</h2>
+          <p>Latest {{ recent_trees|length }} tree records by creation time</p>
+        </div>
+        <a class="text-link" href="{{ url_for('trees.index') }}">View inventory <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      {% if recent_trees %}
+        <div class="table-scroll dashboard-table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Tree ID</th>
+                <th scope="col">Species</th>
+                <th scope="col">Area</th>
+                <th scope="col">Added</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tree in recent_trees %}
+                <tr>
+                  <td><a class="tree-code-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}">{{ tree.tree_code }}</a></td>
+                  <td>
+                    <span class="table-primary-text">{{ tree.species.common_name or tree.species.scientific_name }}</span>
+                    {% if tree.species.common_name %}
+                      <span class="table-secondary-text"><em>{{ tree.species.scientific_name }}</em></span>
+                    {% endif %}
+                  </td>
+                  <td>{{ tree.area.name }}</td>
+                  <td>{{ tree.created_at.strftime("%b %d, %Y") }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="dashboard-empty-state">
+          <i class="bi bi-tree" aria-hidden="true"></i>
+          <p>No tree records yet. Add a tree to start your inventory.</p>
+        </div>
+      {% endif %}
+    </article>
+
+    <article class="surface-card dashboard-list-card">
+      <div class="section-heading">
+        <div>
+          <h2>Most represented species</h2>
+          <p>Ranked by registered tree count</p>
+        </div>
+        <a class="text-link" href="{{ url_for('species.index') }}">Species catalog <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      {% if top_species %}
+        <ol class="ranked-species-list">
+          {% for item in top_species %}
+            <li>
+              <div class="ranked-species-heading">
+                <span>{{ item.label }}</span>
+                <strong>{{ item.tree_count }}</strong>
               </div>
+              {% if item.common_name %}
+                <span class="table-secondary-text"><em>{{ item.scientific_name }}</em></span>
+              {% endif %}
+              <progress class="rank-progress"
+                        value="{{ item.relative_bar_percent }}"
+                        max="100"
+                        aria-label="{{ item.label }} relative tree count"></progress>
             </li>
           {% endfor %}
         </ol>
       {% else %}
-        <div class="empty-state">
-          <span class="empty-state-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span>
-          <h3>Activity will grow here</h3>
-          <p>As your team adds trees and field observations, recent updates will show up in this space.</p>
+        <div class="dashboard-empty-state">
+          <i class="bi bi-flower1" aria-hidden="true"></i>
+          <p>No species have registered trees yet.</p>
         </div>
       {% endif %}
     </article>
+
+    <article class="surface-card dashboard-list-card">
+      <div class="section-heading">
+        <div>
+          <h2>Area-wise summary</h2>
+          <p>Tree counts and share of the inventory by area</p>
+        </div>
+        <a class="text-link" href="{{ url_for('areas.index') }}">Areas catalog <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      {% if area_summary %}
+        <div class="table-scroll dashboard-table-scroll">
+          <table class="inventory-table dashboard-area-table">
+            <thead>
+              <tr><th scope="col">Area</th><th scope="col">Trees</th><th scope="col">Share</th></tr>
+            </thead>
+            <tbody>
+              {% for area in area_summary %}
+                <tr>
+                  <td>
+                    <span class="table-primary-text">{{ area.name }}</span>
+                    <span class="table-secondary-text">{{ area.code }}</span>
+                  </td>
+                  <td>{{ area.tree_count }}</td>
+                  <td>{{ "%.1f"|format(area.share_percent) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="dashboard-empty-state">
+          <i class="bi bi-geo-alt" aria-hidden="true"></i>
+          <p>No managed areas yet. Add an area to organize tree records.</p>
+        </div>
+      {% endif %}
+    </article>
+
+    <article class="surface-card dashboard-list-card">
+      <div class="section-heading">
+        <div>
+          <h2>Inventory overview</h2>
+          <p>Record status and location provenance</p>
+        </div>
+        <a class="text-link" href="{{ url_for('map.index') }}">Explore map <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="inventory-overview-grid">
+        <div><span>Present</span><strong>{{ inventory_counts.present }}</strong></div>
+        <div><span>Removed</span><strong>{{ inventory_counts.removed }}</strong></div>
+        <div><span>Surveyed locations</span><strong>{{ location_counts.surveyed }}</strong></div>
+        <div><span>Sample locations</span><strong>{{ location_counts.sample }}</strong></div>
+        <div><span>Unverified locations</span><strong>{{ location_counts.unverified }}</strong></div>
+      </div>
+    </article>
   </section>
+
+  <script id="dashboard-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+  <noscript>
+    <p class="catalog-notice" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <span>Charts require JavaScript. Summary counts and inventory tables remain available.</span>
+    </p>
+  </noscript>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 {% endblock %}
