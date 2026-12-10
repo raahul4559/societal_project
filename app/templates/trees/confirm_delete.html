@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% set active_page = "trees" %}
+{% set page_title = "Delete tree record?" %}
+{% set page_eyebrow = "CONFIRM DELETION" %}
+{% set page_description = "This action permanently removes the selected tree from the inventory." %}
+
+{% block title %}Delete {{ tree.tree_code }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="delete-confirmation-card" aria-labelledby="delete-tree-heading">
+    <span class="delete-warning-icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+    <div class="delete-confirmation-copy">
+      <h2 id="delete-tree-heading">{{ tree.tree_code }}</h2>
+      <p>
+        This tree is recorded as {{ tree.species.common_name or tree.species.scientific_name }}
+        in {{ tree.area.name }}.
+      </p>
+      <div class="delete-impact">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <span>Any monitoring observations linked to this tree will also be deleted.</span>
+      </div>
+    </div>
+    <form class="delete-confirmation-actions"
+          method="post"
+          action="{{ url_for('trees.remove', tree_id=tree.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <a class="button button-secondary" href="{{ url_for('trees.detail', tree_id=tree.id) }}">Cancel</a>
+      <button class="button button-danger" type="submit">
+        <i class="bi bi-trash3" aria-hidden="true"></i> Delete permanently
+      </button>
+    </form>
+  </section>
+{% endblock %}

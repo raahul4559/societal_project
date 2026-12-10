@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% set active_page = "trees" %}
+{% set page_title = "Tree inventory" %}
+{% set page_eyebrow = "FIELD RECORDS" %}
+{% set page_description = "Search, review, and maintain your managed tree records." %}
+
+{% block title %}Tree inventory | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="inventory-filters" aria-label="Filter tree inventory">
+    <form class="inventory-filter-form" method="get" action="{{ url_for('trees.index') }}">
+      <div class="filter-field filter-search-field">
+        <label for="inventory-q">Tree ID or species</label>
+        <div class="search-input-wrap">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input id="inventory-q"
+                 name="q"
+                 type="search"
+                 maxlength="60"
+                 value="{{ search }}"
+                 placeholder="Search tree ID or species">
+        </div>
+      </div>
+      <div class="filter-field">
+        <label for="inventory-species">Species</label>
+        <select id="inventory-species" name="species_id">
+          <option value="">All species</option>
+          {% for item in species_options %}
+            <option value="{{ item.id }}"{% if selected_species == item.id %} selected{% endif %}>
+              {{ item.common_name or item.scientific_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="inventory-area">Area</label>
+        <select id="inventory-area" name="area_id">
+          <option value="">All areas</option>
+          {% for item in area_options %}
+            <option value="{{ item.id }}"{% if selected_area == item.id %} selected{% endif %}>
+              {{ item.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="button button-primary filter-submit" type="submit">
+          <i class="bi bi-funnel" aria-hidden="true"></i> Apply
+        </button>
+        {% if has_filters %}
+          <a class="filter-reset" href="{{ url_for('trees.index') }}">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="inventory-surface" aria-labelledby="inventory-results-title">
+    <div class="inventory-table-heading">
+      <div>
+        <h2 id="inventory-results-title">All trees</h2>
+        <p>{{ pagination.total }} {{ "record" if pagination.total == 1 else "records" }}</p>
+      </div>
+      <span class="inventory-updated"><i class="bi bi-database-check" aria-hidden="true"></i> Live inventory</span>
+    </div>
+
+    {% if pagination.items %}
+      <div class="table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col"{% if sort == "tree_code" %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+                <a href="{{ sort_links.tree_code }}">Tree ID <i class="bi bi-arrow-down-up" aria-hidden="true"></i></a>
+              </th>
+              <th scope="col"{% if sort == "species" %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+                <a href="{{ sort_links.species }}">Species <i class="bi bi-arrow-down-up" aria-hidden="true"></i></a>
+              </th>
+              <th scope="col"{% if sort == "area" %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+                <a href="{{ sort_links.area }}">Area <i class="bi bi-arrow-down-up" aria-hidden="true"></i></a>
+              </th>
+              <th scope="col">Coordinates</th>
+              <th scope="col"{% if sort == "date_recorded" %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+                <a href="{{ sort_links.date_recorded }}">Date recorded <i class="bi bi-arrow-down-up" aria-hidden="true"></i></a>
+              </th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tree in pagination.items %}
+              <tr>
+                <td>
+                  <a class="tree-code-link" href="{{ url_for('trees.detail', tree_id=tree.id) }}">
+                    <span class="table-tree-icon"><i class="bi bi-tree" aria-hidden="true"></i></span>
+                    {{ tree.tree_code }}
+                  </a>
+                </td>
+                <td>
+                  <span class="table-primary-text">{{ tree.species.common_name or tree.species.scientific_name }}</span>
+                  {% if tree.species.common_name %}
+                    <span class="table-secondary-text">{{ tree.species.scientific_name }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="table-primary-text">{{ tree.area.name }}</span>
+                  <span class="table-secondary-text">{{ tree.area.code }}</span>
+                </td>
+                <td class="coordinate-cell">{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</td>
+                <td class="date-cell">{{ tree.date_recorded.strftime("%b %d, %Y") }}</td>
+                <td>
+                  <a class="row-action-link"
+                     href="{{ url_for('trees.detail', tree_id=tree.id) }}"
+                     aria-label="View tree {{ tree.tree_code }}">
+                    <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if pagination.pages > 1 %}
+        <nav class="pagination-nav" aria-label="Inventory pages">
+          <span class="pagination-summary">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+          <div class="pagination-controls">
+            {% if pagination.has_prev %}
+              <a class="pagination-button"
+                 href="{{ url_for('trees.index', q=search or none, species_id=selected_species, area_id=selected_area, sort=sort, direction=direction, page=pagination.prev_num) }}"
+                 aria-label="Previous page">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+            {% for page_number in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+              {% if page_number %}
+                {% if page_number == pagination.page %}
+                  <span class="pagination-button is-current" aria-current="page">{{ page_number }}</span>
+                {% else %}
+                  <a class="pagination-button"
+                     href="{{ url_for('trees.index', q=search or none, species_id=selected_species, area_id=selected_area, sort=sort, direction=direction, page=page_number) }}">
+                    {{ page_number }}
+                  </a>
+                {% endif %}
+              {% else %}
+                <span class="pagination-gap" aria-hidden="true">&hellip;</span>
+              {% endif %}
+            {% endfor %}
+            {% if pagination.has_next %}
+              <a class="pagination-button"
+                 href="{{ url_for('trees.index', q=search or none, species_id=selected_species, area_id=selected_area, sort=sort, direction=direction, page=pagination.next_num) }}"
+                 aria-label="Next page">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="inventory-empty-state">
+        <span class="empty-state-icon"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <h3>{{ "No trees match these filters" if has_filters else "Your inventory is ready to grow" }}</h3>
+        <p>
+          {% if has_filters %}
+            Try changing your search or clearing the selected filters.
+          {% else %}
+            Add the first tree record to start building your inventory.
+          {% endif %}
+        </p>
+        {% if has_filters %}
+          <a class="button button-secondary" href="{{ url_for('trees.index') }}">Clear filters</a>
+        {% else %}
+          <a class="button button-primary" href="{{ url_for('trees.create') }}">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add a tree
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

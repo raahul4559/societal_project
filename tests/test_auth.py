@@ -56,6 +56,7 @@ class AuthenticationTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/login")
+        self.assertEqual(self.client.get("/trees/").status_code, 302)
         self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(self.client.get("/login").status_code, 200)
         self.assertEqual(self.client.get("/register").status_code, 404)

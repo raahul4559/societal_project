@@ -20,6 +20,7 @@
       <div class="app-main">
         {% include "partials/_topbar.html" %}
         <main class="main-content" id="main-content" tabindex="-1">
+          {% include "partials/_flash_messages.html" %}
           {% include "partials/_breadcrumbs.html" %}
           {% block content %}{% endblock %}
         </main>

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% set active_page = "trees" %}
+{% set page_title = "Add a tree" if mode == "create" else "Edit tree" %}
+{% set page_eyebrow = "TREE INVENTORY" %}
+{% set page_description = "Record accurate location and catalog details for this tree." %}
+
+{% block title %}{{ page_title }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  {% if not has_species or not has_areas %}
+    <div class="catalog-notice" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <p>Add at least one species and one area to the catalogs before recording a tree.</p>
+    </div>
+  {% endif %}
+
+  <form class="tree-record-form" method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="form-card">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <div>
+          <h2>Tree details</h2>
+          <p>Tree ID is generated automatically when the record is saved.</p>
+        </div>
+      </div>
+      <div class="tree-form-grid">
+        <div class="tree-form-field">
+          {{ form.species_id.label }}
+          {{ form.species_id(class="form-select") }}
+          {% for error in form.species_id.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.area_id.label }}
+          {{ form.area_id(class="form-select") }}
+          {% for error in form.area_id.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.latitude.label }}
+          {{ form.latitude(
+            class="form-input",
+            type="number",
+            step="0.000001",
+            min="-90",
+            max="90",
+            inputmode="decimal",
+            placeholder="e.g. 40.712800"
+          ) }}
+          <span class="form-field-hint">Decimal degrees, between -90 and 90.</span>
+          {% for error in form.latitude.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.longitude.label }}
+          {{ form.longitude(
+            class="form-input",
+            type="number",
+            step="0.000001",
+            min="-180",
+            max="180",
+            inputmode="decimal",
+            placeholder="e.g. -74.006000"
+          ) }}
+          <span class="form-field-hint">Decimal degrees, between -180 and 180.</span>
+          {% for error in form.longitude.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field">
+          {{ form.date_recorded.label }}
+          {{ form.date_recorded(class="form-input", type="date") }}
+          {% for error in form.date_recorded.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+        <div class="tree-form-field tree-form-field-wide">
+          {{ form.description.label }}
+          {{ form.description(
+            class="form-textarea",
+            rows="4",
+            maxlength="2000",
+            placeholder="Add helpful field notes (optional)"
+          ) }}
+          <span class="form-field-hint">Up to 2,000 characters.</span>
+          {% for error in form.description.errors %}
+            <span class="form-field-error">{{ error }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="tree-form-actions">
+      <a class="button button-secondary"
+         href="{{ url_for('trees.detail', tree_id=tree.id) if mode == 'edit' else url_for('trees.index') }}">
+        Cancel
+      </a>
+      <button class="button button-primary" type="submit">
+        <i class="bi bi-check2" aria-hidden="true"></i>
+        {{ "Save changes" if mode == "edit" else "Save tree record" }}
+      </button>
+    </div>
+  </form>
+{% endblock %}

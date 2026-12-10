@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% set active_page = "trees" %}
+{% set page_title = tree.tree_code %}
+{% set page_eyebrow = "TREE RECORD" %}
+{% set page_description = tree.species.common_name or tree.species.scientific_name %}
+{% set page_action_label = "Edit tree" %}
+{% set page_action_href = url_for("trees.edit", tree_id=tree.id) %}
+{% set page_action_icon = "bi-pencil" %}
+
+{% block title %}{{ tree.tree_code }} | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <section class="tree-detail-grid" aria-label="Tree details">
+    <article class="form-card tree-detail-card">
+      <div class="form-card-heading">
+        <span class="form-card-icon"><i class="bi bi-tree" aria-hidden="true"></i></span>
+        <div>
+          <h2>Record information</h2>
+          <p>Catalog and location details</p>
+        </div>
+        <span class="tree-status"><i class="bi bi-circle-fill" aria-hidden="true"></i> {{ tree.inventory_status|title }}</span>
+      </div>
+      <dl class="tree-detail-list">
+        <div>
+          <dt>Tree ID</dt>
+          <dd>{{ tree.tree_code }}</dd>
+        </div>
+        <div>
+          <dt>Species</dt>
+          <dd>
+            {{ tree.species.common_name or tree.species.scientific_name }}
+            {% if tree.species.common_name %}
+              <span class="detail-secondary">{{ tree.species.scientific_name }}</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Area</dt>
+          <dd>{{ tree.area.name }} <span class="detail-secondary">{{ tree.area.code }}</span></dd>
+        </div>
+        <div>
+          <dt>Coordinates</dt>
+          <dd>{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</dd>
+        </div>
+        <div>
+          <dt>Date recorded</dt>
+          <dd>{{ tree.date_recorded.strftime("%B %d, %Y") }}</dd>
+        </div>
+        <div class="detail-description">
+          <dt>Description</dt>
+          <dd>{{ tree.description or "No description provided." }}</dd>
+        </div>
+      </dl>
+      <div class="tree-detail-meta">
+        <span>Created {{ tree.created_at.strftime("%b %d, %Y") }}</span>
+        <span>Updated {{ tree.updated_at.strftime("%b %d, %Y") }}</span>
+      </div>
+    </article>
+
+    <aside class="tree-detail-aside">
+      <article class="surface-card tree-location-card">
+        <span class="metric-icon metric-icon-green"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+        <h2>Location captured</h2>
+        <p>This record is linked to <strong>{{ tree.area.name }}</strong> and includes validated geographic coordinates.</p>
+        <div class="location-coordinate">
+          <span>LAT</span><strong>{{ "%.6f"|format(tree.latitude) }}</strong>
+          <span>LON</span><strong>{{ "%.6f"|format(tree.longitude) }}</strong>
+        </div>
+      </article>
+      <a class="danger-link-card" href="{{ url_for('trees.confirm_delete', tree_id=tree.id) }}">
+        <span class="danger-link-icon"><i class="bi bi-trash3" aria-hidden="true"></i></span>
+        <span><strong>Delete tree record</strong><small>Review the impact before deleting</small></span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+    </aside>
+  </section>
+{% endblock %}
