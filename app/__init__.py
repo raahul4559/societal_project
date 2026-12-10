@@ -4,6 +4,8 @@ from flask import Flask, jsonify
 
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
+from app import models
+from app.seed import register_cli_commands
 
 
 def create_app(config_object=None):
@@ -29,8 +31,9 @@ def create_app(config_object=None):
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.session_protection = "strong"
-    migrate.init_app(app, db)
+    migrate.init_app(app, db, compare_server_default=True)
     csrf.init_app(app)
+    register_cli_commands(app)
 
     @app.get("/health")
     def health_check():
