@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 
 def _as_bool(value: str | None, default: bool = False) -> bool:
@@ -15,6 +16,8 @@ class BaseConfig:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _as_bool(os.environ.get("SESSION_COOKIE_SECURE"))
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
+    SESSION_REFRESH_EACH_REQUEST = True
     PORT = int(os.environ.get("PORT", "5000"))
     DEBUG = False
 
@@ -25,6 +28,7 @@ class DevelopmentConfig(BaseConfig):
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
+    SESSION_COOKIE_SECURE = True
 
 
 config_by_name = {

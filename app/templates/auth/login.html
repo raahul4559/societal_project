@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1d4739">
+    <title>Administrator sign in | TreeTrack</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  </head>
+  <body class="auth-page">
+    <main class="auth-layout">
+      <section class="auth-visual" aria-label="TreeTrack">
+        <a class="auth-brand" href="/" aria-label="TreeTrack">
+          <span class="brand-mark" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+          <span class="brand-name">TreeTrack</span>
+        </a>
+        <div class="auth-visual-copy">
+          <span class="auth-visual-eyebrow"><i class="bi bi-compass" aria-hidden="true"></i> URBAN FORESTRY, IN FOCUS</span>
+          <h1>Care for every tree.<br>Grow a better city.</h1>
+          <p>A considered view of your urban forest starts with the people who care for it.</p>
+        </div>
+        <div class="auth-tree-art" aria-hidden="true">
+          <span class="auth-tree-canopy auth-tree-canopy-back"></span>
+          <span class="auth-tree-canopy auth-tree-canopy-mid"></span>
+          <span class="auth-tree-canopy auth-tree-canopy-front"></span>
+          <span class="auth-tree-trunk"></span>
+        </div>
+        <p class="auth-visual-footer">A healthier canopy, one record at a time.</p>
+      </section>
+
+      <section class="auth-main" aria-labelledby="login-heading">
+        <div class="auth-card">
+          <a class="auth-mobile-brand" href="/" aria-label="TreeTrack home">
+            <span class="brand-mark" aria-hidden="true"><i class="bi bi-tree-fill"></i></span>
+            <span class="brand-name">TreeTrack</span>
+          </a>
+          <p class="auth-eyebrow">ADMINISTRATOR ACCESS</p>
+          <h2 id="login-heading">Welcome back</h2>
+          <p class="auth-intro">Sign in to continue to your TreeTrack workspace.</p>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              <div class="auth-flashes" role="status" aria-live="polite">
+                {% for category, message in messages %}
+                  <p class="auth-flash auth-flash-{{ category }}">
+                    {% if category == "error" %}
+                      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    {% else %}
+                      <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    {% endif %}
+                    {{ message }}
+                  </p>
+                {% endfor %}
+              </div>
+            {% endif %}
+          {% endwith %}
+
+          <form class="auth-form" method="post" action="{{ url_for('auth.login') }}" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="auth-field">
+              {{ form.username.label }}
+              {{ form.username(
+                class="auth-input",
+                autocomplete="username",
+                autofocus=true,
+                placeholder="Enter your username",
+                required=true
+              ) }}
+              {% for error in form.username.errors %}
+                <span class="auth-field-error">{{ error }}</span>
+              {% endfor %}
+            </div>
+            <div class="auth-field">
+              {{ form.password.label }}
+              {{ form.password(
+                class="auth-input",
+                autocomplete="current-password",
+                placeholder="Enter your password",
+                required=true
+              ) }}
+              {% for error in form.password.errors %}
+                <span class="auth-field-error">{{ error }}</span>
+              {% endfor %}
+            </div>
+            <button class="button button-primary auth-submit" type="submit">
+              Sign in <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </form>
+
+          <p class="auth-security-note">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            Administrator access only. Accounts are provisioned securely.
+          </p>
+        </div>
+        <footer class="auth-footer">TreeTrack <span aria-hidden="true">&middot;</span> Urban forest management</footer>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,11 +1,13 @@
 import os
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user
 
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
 from app.seed import register_cli_commands
+from app.auth import auth_blueprint
 
 
 def create_app(config_object=None):
@@ -31,6 +33,7 @@ def create_app(config_object=None):
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.session_protection = "strong"
+    app.register_blueprint(auth_blueprint)
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -40,9 +43,30 @@ def create_app(config_object=None):
             return None
         return db.session.get(Admin, admin_id)
 
+    @login_manager.unauthorized_handler
+    def handle_unauthorized():
+        flash("Sign in to continue.", "info")
+        return redirect(url_for("auth.login"))
+
     migrate.init_app(app, db, compare_server_default=True)
     csrf.init_app(app)
     register_cli_commands(app)
+
+    @app.before_request
+    def require_admin_for_application_routes():
+        public_endpoints = {"auth.login", "health_check", "static"}
+        if (
+            request.endpoint is not None
+            and request.endpoint not in public_endpoints
+            and not current_user.is_authenticated
+        ):
+            return login_manager.unauthorized()
+
+    @app.after_request
+    def disable_caching_for_protected_routes(response):
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/health")
     def health_check():

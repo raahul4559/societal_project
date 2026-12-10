@@ -13,7 +13,7 @@ class IdMixin:
     id = db.Column(
         db.BigInteger().with_variant(
             mysql.BIGINT(unsigned=True), "mysql"
-        ),
+        ).with_variant(db.Integer, "sqlite"),
         primary_key=True,
         autoincrement=True,
     )

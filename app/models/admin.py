@@ -38,8 +38,8 @@ class Admin(IdMixin, TimestampMixin, UserMixin, db.Model):
         return value
 
     def set_password(self, password):
-        if not password:
-            raise ValueError("Admin password cannot be empty.")
+        if not isinstance(password, str) or not 12 <= len(password) <= 128:
+            raise ValueError("Password must be between 12 and 128 characters.")
         self.password_hash = generate_password_hash(password)
 
     def check_password(self, password):

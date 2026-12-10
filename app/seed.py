@@ -4,6 +4,8 @@ import sys
 from datetime import date, datetime
 
 import click
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import Admin, Area, Species, Tree, TreeObservation
@@ -19,6 +21,48 @@ def _get_or_create(model, lookup, values):
 
 
 def register_cli_commands(app):
+    @app.cli.command("create-admin")
+    @click.option("--username", prompt=True)
+    @click.option("--display-name", prompt=True)
+    def create_admin(username, display_name):
+        """Create an administrator with a prompted, hashed password."""
+        username = username.strip()
+        display_name = display_name.strip()
+        if not username or len(username) > 80:
+            raise click.ClickException("Username must be between 1 and 80 characters.")
+        if not display_name or len(display_name) > 120:
+            raise click.ClickException(
+                "Display name must be between 1 and 120 characters."
+            )
+        if db.session.execute(
+            select(Admin.id).where(Admin.username == username)
+        ).scalar_one_or_none() is not None:
+            raise click.ClickException(
+                "An administrator with that username already exists."
+            )
+
+        password = click.prompt(
+            "Password",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+        admin = Admin(username=username, display_name=display_name)
+        try:
+            admin.set_password(password)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from error
+
+        db.session.add(admin)
+        try:
+            db.session.commit()
+        except IntegrityError as error:
+            db.session.rollback()
+            raise click.ClickException(
+                "Admin account could not be created; the username may already be in use."
+            ) from error
+
+        click.echo(f"Administrator '{username}' created.")
+
     @app.cli.command("seed-demo")
     def seed_demo():
         """Insert idempotent TreeTrack demonstration records."""
