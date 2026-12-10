@@ -85,46 +85,152 @@ def register_cli_commands(app):
             db.session.add(admin)
             db.session.flush()
 
-        species = _get_or_create(
-            Species,
-            {"scientific_name": "Quercus robur"},
+        species_samples = (
             {
                 "scientific_name": "Quercus robur",
                 "common_name": "English oak",
                 "family": "Fagaceae",
-                "description": "Sample species for development.",
+            },
+            {
+                "scientific_name": "Acer rubrum",
+                "common_name": "Red maple",
+                "family": "Sapindaceae",
+            },
+            {
+                "scientific_name": "Tilia cordata",
+                "common_name": "Littleleaf linden",
+                "family": "Malvaceae",
+            },
+            {
+                "scientific_name": "Platanus acerifolia",
+                "common_name": "London plane",
+                "family": "Platanaceae",
             },
         )
-        area = _get_or_create(
-            Area,
-            {"code": "DEMO-CENTRAL"},
+        species_by_name = {}
+        for values in species_samples:
+            values = {
+                **values,
+                "description": "Demonstration catalog entry; sample data only.",
+            }
+            species_by_name[values["scientific_name"]] = _get_or_create(
+                Species,
+                {"scientific_name": values["scientific_name"]},
+                values,
+            )
+
+        area_samples = (
             {
                 "code": "DEMO-CENTRAL",
                 "name": "Demonstration Arboretum",
-                "description": "Sample management area for development.",
+            },
+            {
+                "code": "DEMO-RIVER",
+                "name": "Demonstration Riverside Grove",
+            },
+            {
+                "code": "DEMO-SOUTH",
+                "name": "Demonstration South Grove",
             },
         )
-        tree = _get_or_create(
-            Tree,
-            {"tree_code": "TT-DEMO-001"},
+        areas_by_code = {}
+        for values in area_samples:
+            values = {
+                **values,
+                "description": "Demonstration management area; sample data only.",
+                "geographical_info": "Illustrative area; boundary not surveyed.",
+            }
+            areas_by_code[values["code"]] = _get_or_create(
+                Area,
+                {"code": values["code"]},
+                values,
+            )
+
+        tree_samples = (
             {
                 "tree_code": "TT-DEMO-001",
-                "species": species,
-                "area": area,
+                "scientific_name": "Quercus robur",
+                "area_code": "DEMO-CENTRAL",
                 "latitude": 40.7128,
                 "longitude": -74.0060,
                 "date_recorded": date(2026, 1, 15),
-                "description": "Sample tree record for development.",
-                "inventory_status": "present",
-                "location_source": "sample",
+            },
+            {
+                "tree_code": "TT-DEMO-002",
+                "scientific_name": "Acer rubrum",
+                "area_code": "DEMO-CENTRAL",
+                "latitude": 40.7132,
+                "longitude": -74.0050,
+                "date_recorded": date(2026, 2, 20),
+            },
+            {
+                "tree_code": "TT-DEMO-003",
+                "scientific_name": "Tilia cordata",
+                "area_code": "DEMO-RIVER",
+                "latitude": 40.7141,
+                "longitude": -74.0045,
+                "date_recorded": date(2026, 3, 5),
+            },
+            {
+                "tree_code": "TT-DEMO-004",
+                "scientific_name": "Quercus robur",
+                "area_code": "DEMO-SOUTH",
+                "latitude": 40.7138,
+                "longitude": -74.0067,
+                "date_recorded": date(2026, 4, 12),
+            },
+            {
+                "tree_code": "TT-DEMO-005",
+                "scientific_name": "Acer rubrum",
+                "area_code": "DEMO-RIVER",
+                "latitude": 40.7148,
+                "longitude": -74.0055,
+                "date_recorded": date(2026, 5, 18),
+            },
+            {
+                "tree_code": "TT-DEMO-006",
+                "scientific_name": "Platanus acerifolia",
+                "area_code": "DEMO-SOUTH",
+                "latitude": 40.7147,
+                "longitude": -74.0062,
+                "date_recorded": date(2026, 6, 22),
             },
         )
-        tree.location_source = "sample"
+        trees_by_code = {}
+        for values in tree_samples:
+            species = species_by_name[values["scientific_name"]]
+            area = areas_by_code[values["area_code"]]
+            tree_values = {
+                "tree_code": values["tree_code"],
+                "species": species,
+                "area": area,
+                "latitude": values["latitude"],
+                "longitude": values["longitude"],
+                "date_recorded": values["date_recorded"],
+                "description": (
+                    "Demonstration record; coordinates are illustrative, "
+                    "not field-surveyed."
+                ),
+                "inventory_status": "present",
+                "location_source": "sample",
+            }
+            tree = _get_or_create(
+                Tree,
+                {"tree_code": values["tree_code"]},
+                tree_values,
+            )
+            tree.description = tree_values["description"]
+            tree.location_source = "sample"
+            trees_by_code[values["tree_code"]] = tree
+
         _get_or_create(
             TreeObservation,
-            {"tree_id": tree.id, "observed_at": datetime(2026, 1, 15, 12, 0)},
             {
-                "tree": tree,
+                "tree_id": trees_by_code["TT-DEMO-001"].id,
+                "observed_at": datetime(2026, 1, 15, 12, 0),
+            },
+            {
+                "tree": trees_by_code["TT-DEMO-001"],
                 "admin": admin,
                 "observed_at": datetime(2026, 1, 15, 12, 0),
                 "height_m": 8.5,
@@ -140,4 +246,7 @@ def register_cli_commands(app):
             db.session.rollback()
             raise
 
-        click.echo("Demo records are ready (demo-admin, Quercus robur, DEMO-CENTRAL, TT-DEMO-001).")
+        click.echo(
+            "Demo records are ready: 4 sample species, 3 sample areas, "
+            "6 sample trees, and 1 observation."
+        )
