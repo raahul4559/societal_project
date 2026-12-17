@@ -2883,3 +2883,7 @@ a:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.census-summary {
+  margin-bottom: 16px;
+}

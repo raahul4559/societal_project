@@ -176,3 +176,35 @@ def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> d
         for latitude, longitude, count in rows
     ]
     return {"mode": "clusters", "total": total, "items": items}
+
+
+def get_census_summary() -> dict | None:
+    """Totals for the dashboard, or None while no census is loaded."""
+    cached = current_app.extensions.get("census_summary")
+    if cached:
+        return cached
+
+    total = db.session.scalar(select(func.count(CensusTree.id)))
+    if not total:
+        return None
+
+    count = func.count(CensusTree.id)
+    top_species = db.session.execute(
+        select(CensusTree.species_name, count)
+        .where(CensusTree.species_name != "Others")
+        .group_by(CensusTree.species_name)
+        .order_by(count.desc(), CensusTree.species_name)
+        .limit(10)
+    )
+    summary = {
+        "total": total,
+        "ward_count": db.session.scalar(
+            select(func.count(func.distinct(CensusTree.ward)))
+        ),
+        "others": db.session.scalar(
+            select(count).where(CensusTree.species_name == "Others")
+        ),
+        "top_species": [(name, number) for name, number in top_species],
+    }
+    current_app.extensions["census_summary"] = summary
+    return summary
