@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import delete, insert, inspect, select
+from sqlalchemy import delete, func, insert, inspect, select
 
 from app.extensions import db
 from app.models import CensusTree
@@ -25,6 +25,9 @@ CSV_HEADER = [
     "longitude",
 ]
 BATCH_SIZE = 5000
+# Single trees are sent only from this zoom, and only up to this many.
+POINT_ZOOM = 17
+POINT_LIMIT = 2000
 
 
 class CensusFileError(Exception):
@@ -110,3 +113,66 @@ def ensure_census_loaded(app, path: Path = DEFAULT_CENSUS_PATH) -> None:
             app.logger.info("%s census trees loaded.", load_census(path))
         except Exception as error:  # the app must still start
             app.logger.warning("Census not loaded: %s", error)
+
+
+def census_filter_options() -> tuple[list[str], list[str]]:
+    """Species names and ward numbers present in the loaded census."""
+    species = db.session.scalars(
+        select(CensusTree.species_name)
+        .distinct()
+        .order_by(CensusTree.species_name)
+    ).all()
+    wards = db.session.scalars(select(CensusTree.ward).distinct()).all()
+    return list(species), sorted(wards, key=lambda ward: (len(ward), ward))
+
+
+def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> dict:
+    """Census trees inside the bounds, grouped unless zoomed in closely."""
+    conditions = [
+        CensusTree.latitude.between(south, north),
+        CensusTree.longitude.between(west, east),
+    ]
+    if species:
+        conditions.append(CensusTree.species_name == species)
+    if ward:
+        conditions.append(CensusTree.ward == ward)
+
+    total = db.session.scalar(select(func.count(CensusTree.id)).where(*conditions))
+
+    if zoom >= POINT_ZOOM and total <= POINT_LIMIT:
+        trees = db.session.scalars(
+            select(CensusTree).where(*conditions).order_by(CensusTree.id)
+        )
+        items = [
+            {
+                "id": tree.id,
+                "tree_id": tree.source_tree_id,
+                "species_name": tree.species_name,
+                "ward": tree.ward,
+                "status": tree.status,
+                "latitude": tree.latitude,
+                "longitude": tree.longitude,
+            }
+            for tree in trees
+        ]
+        return {"mode": "points", "total": total, "items": items}
+
+    # A quarter of a map tile, about 64 pixels on screen.
+    cell = 360 / 2**zoom / 4
+    rows = db.session.execute(
+        select(
+            func.avg(CensusTree.latitude),
+            func.avg(CensusTree.longitude),
+            func.count(CensusTree.id),
+        )
+        .where(*conditions)
+        .group_by(
+            func.round(CensusTree.latitude / cell),
+            func.round(CensusTree.longitude / cell),
+        )
+    )
+    items = [
+        {"latitude": float(latitude), "longitude": float(longitude), "count": count}
+        for latitude, longitude, count in rows
+    ]
+    return {"mode": "clusters", "total": total, "items": items}

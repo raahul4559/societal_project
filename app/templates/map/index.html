@@ -40,6 +40,36 @@
     </button>
   </section>
 
+  {% if census_species %}
+    <section class="tree-map-filters census-filters" aria-label="BBMP census layer">
+      <label class="census-toggle">
+        <input type="checkbox" data-census-toggle checked>
+        <span>BBMP census</span>
+      </label>
+      <div class="filter-field">
+        <label for="census-species-filter">Census species</label>
+        <select id="census-species-filter">
+          <option value="">All census species</option>
+          {% for name in census_species %}
+            <option value="{{ name }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="census-ward-filter">Ward number</label>
+        <select id="census-ward-filter">
+          <option value="">All wards</option>
+          {% for ward in census_wards %}
+            <option value="{{ ward }}">Ward {{ ward }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <p class="census-status" data-census-status role="status" aria-live="polite">
+        Loading census trees…
+      </p>
+    </section>
+  {% endif %}
+
   <section class="tree-map-card" aria-label="Tree locations" aria-busy="true">
     <div class="tree-map-toolbar">
       <div>
@@ -52,6 +82,7 @@
       <div id="tree-map"
            class="tree-map-canvas"
            data-tree-data-url="{{ url_for('map.tree_data') }}"
+           {% if census_species %}data-census-url="{{ url_for('map.census_data') }}"{% endif %}
            role="application"
            aria-label="Interactive map of recorded tree locations"
            tabindex="0"></div>
@@ -81,4 +112,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="{{ url_for('static', filename='js/tree-map.js') }}" defer></script>
+  {% if census_species %}
+    <script src="{{ url_for('static', filename='js/census-map.js') }}" defer></script>
+  {% endif %}
 {% endblock %}

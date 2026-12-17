@@ -1,6 +1,7 @@
 """Shared setup for the census tests."""
 
 import gzip
+import re
 import secrets
 import tempfile
 import unittest
@@ -58,9 +59,18 @@ class CensusTestCase(unittest.TestCase):
     def sign_in(self):
         with self.app.app_context():
             admin = Admin(id=1, username="census-admin", display_name="Census Admin")
-            admin.set_password(secrets.token_urlsafe(24))
+            password = secrets.token_urlsafe(24)
+            admin.set_password(password)
             db.session.add(admin)
             db.session.commit()
-        with self.client.session_transaction() as session:
-            session["_user_id"] = "1"
-            session["_fresh"] = True
+        page = self.client.get("/login").get_data(as_text=True)
+        token = re.search(r'name="csrf_token" type="hidden" value="([^"]+)"', page)
+        response = self.client.post(
+            "/login",
+            data={
+                "csrf_token": token.group(1),
+                "username": "census-admin",
+                "password": password,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
