@@ -28,3 +28,6 @@ htmlcov/
 
 # macOS
 .DS_Store
+
+# Full source census export (too large for GitHub)
+bbmp_tree_census_*.geojson
