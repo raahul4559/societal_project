@@ -2,6 +2,7 @@ import getpass
 import os
 import sys
 from datetime import date, datetime
+from pathlib import Path
 
 import click
 from sqlalchemy import select
@@ -9,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import Admin, Area, Species, Tree, TreeObservation
+from app.services.census import DEFAULT_CENSUS_PATH, CensusFileError, load_census
 
 
 def _get_or_create(model, lookup, values):
@@ -62,6 +64,25 @@ def register_cli_commands(app):
             ) from error
 
         click.echo(f"Administrator '{username}' created.")
+
+    @app.cli.command("load-census")
+    @click.option("--force", is_flag=True, help="Replace census rows already loaded.")
+    @click.option(
+        "--path",
+        type=click.Path(dir_okay=False, path_type=Path),
+        default=DEFAULT_CENSUS_PATH,
+        help="Census data file.",
+    )
+    def load_census_command(force, path):
+        """Load the BBMP tree census into its own table."""
+        try:
+            count = load_census(path, force=force)
+        except CensusFileError as error:
+            raise click.ClickException(str(error)) from error
+        if count:
+            click.echo(f"{count} census trees loaded.")
+        else:
+            click.echo("The census is already loaded. Use --force to reload it.")
 
     @app.cli.command("seed-demo")
     def seed_demo():
