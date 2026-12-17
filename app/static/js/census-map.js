@@ -71,7 +71,7 @@
     });
     // The popup belongs to the map, so it survives the reload after panning.
     marker.on("click", () =>
-      L.popup().setLatLng(marker.getLatLng()).setContent(popupContent(tree)).openOn(map),
+      L.popup({ minWidth: 250 }).setLatLng(marker.getLatLng()).setContent(popupContent(tree)).openOn(map),
     );
     layer.addLayer(marker);
   };

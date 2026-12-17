@@ -2866,7 +2866,7 @@ a:focus-visible {
   font-size: 11px;
 }
 
-.census-cluster {
+.leaflet-marker-icon.census-cluster {
   display: grid;
   place-items: center;
   border: 2px solid #fff;
@@ -2885,5 +2885,5 @@ a:focus-visible {
 }
 
 .census-summary {
-  margin-bottom: 16px;
+  margin: 16px 0;
 }
