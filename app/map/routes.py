@@ -1,3 +1,5 @@
+import math
+
 from flask import jsonify, render_template, request, url_for
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -5,6 +7,7 @@ from sqlalchemy.orm import joinedload
 from app.map import map_blueprint
 from app.extensions import db
 from app.models import Tree
+from app.services.census import census_filter_options, census_in_view
 from app.services.tree_inventory import get_catalog_options
 
 
@@ -24,10 +27,13 @@ def _filter_id(name):
 @map_blueprint.get("/")
 def index():
     species, areas = get_catalog_options()
+    census_species, census_wards = census_filter_options()
     return render_template(
         "map/index.html",
         species_options=species,
         area_options=areas,
+        census_species=census_species,
+        census_wards=census_wards,
         breadcrumbs=[{"label": "Interactive map"}],
     )
 
@@ -68,4 +74,36 @@ def tree_data():
             }
             for tree in trees
         ]
+    )
+
+
+def _view_bounds():
+    """Read the visible map area from the query string; raise ValueError if bad."""
+    limits = {"west": 180, "south": 90, "east": 180, "north": 90}
+    bounds = {}
+    for name, limit in limits.items():
+        value = float(request.args.get(name, ""))
+        if not math.isfinite(value) or abs(value) > limit:
+            raise ValueError(name)
+        bounds[name] = value
+    zoom = int(request.args.get("zoom", ""))
+    if not 0 <= zoom <= 19:
+        raise ValueError("zoom")
+    if bounds["south"] >= bounds["north"] or bounds["west"] >= bounds["east"]:
+        raise ValueError("bounds")
+    return {**bounds, "zoom": zoom}
+
+
+@map_blueprint.get("/census")
+def census_data():
+    try:
+        view = _view_bounds()
+    except ValueError:
+        return jsonify(error="Invalid map bounds or zoom."), 400
+    return jsonify(
+        census_in_view(
+            **view,
+            species=request.args.get("species", ""),
+            ward=request.args.get("ward", ""),
+        )
     )

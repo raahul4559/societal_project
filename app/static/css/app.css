@@ -2846,3 +2846,44 @@ a:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+.census-filters {
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+}
+
+.census-toggle {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.census-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+}
+
+.leaflet-marker-icon.census-cluster {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgb(53 107 82 / 88%);
+  box-shadow: 0 2px 7px rgb(31 48 39 / 30%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 620px) {
+  .census-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.census-summary {
+  margin: 16px 0;
+}

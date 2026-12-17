@@ -30,6 +30,22 @@ This is a project problem statement, not a claim that a particular organization 
 - Combined report search and filters, paginated inventory, population percentages, and streamed CSV export.
 - Idempotent demonstration data seeding with clearly marked sample locations.
 
+## Census data
+
+The repository includes 701,016 trees from the July 2026 BBMP tree census, shown on the map and the dashboard. They are kept in their own table and do not appear in tree search, reports or CSV export.
+
+After cloning, follow the setup below. After pulling into an existing setup, run:
+
+```bash
+python -m pip install -r requirements.txt
+flask --app run.py db upgrade
+python run.py
+```
+
+The first `python run.py` loads the census into the database before the server starts; later starts skip it. To load or reload it by hand, run `flask --app run.py load-census` (add `--force` to replace loaded rows), then restart the app.
+
+The data license is **not confirmed**. Read [data/census/README.md](data/census/README.md) before reusing or republishing the data.
+
 ## Technology stack
 
 | Layer | Technologies |

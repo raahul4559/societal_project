@@ -67,6 +67,41 @@
     </nav>
   </section>
 
+  {% if census %}
+    <section class="surface-card dashboard-list-card census-summary" data-census-summary
+             aria-labelledby="census-summary-heading">
+      <div class="section-heading">
+        <div>
+          <h2 id="census-summary-heading">BBMP tree census, July 2026</h2>
+          <p>
+            {{ "{:,}".format(census.total) }} trees across {{ census.ward_count }} wards.
+            {{ "{:,}".format(census.others) }} are recorded only as &ldquo;Others&rdquo;.
+            Published data, not part of your inventory.
+          </p>
+        </div>
+        <a class="text-link" href="{{ url_for('map.index') }}">See on map <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="table-scroll dashboard-table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Most common species</th>
+              <th scope="col">Trees</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, number in census.top_species %}
+              <tr>
+                <td>{{ name }}</td>
+                <td>{{ "{:,}".format(number) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
   <section class="dashboard-chart-grid" aria-label="Tree analytics">
     <article class="surface-card dashboard-chart-card">
       <div class="section-heading">

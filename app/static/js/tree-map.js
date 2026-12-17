@@ -12,8 +12,17 @@
   const areaFilter = document.querySelector("#map-area-filter");
   const resetButton = document.querySelector("[data-map-reset]");
   const mapCard = document.querySelector(".tree-map-card");
+<<<<<<< HEAD
   const defaultCenter = [12.9716, 77.5946];
   const defaultZoom = 12;
+=======
+  const hasCensus = Boolean(mapElement.dataset.censusUrl);
+  // With census data the map opens on Bengaluru instead of the whole world.
+  const defaultCenter = hasCensus ? [12.97, 77.59] : [20, 0];
+  const defaultZoom = hasCensus ? 12 : 2;
+  const censusShown = () =>
+    Boolean(document.querySelector("[data-census-toggle]")?.checked);
+>>>>>>> 41137921996e96db70659d43f3c8f3e56b0c118d
 
   if (!window.L) {
     mapCard.setAttribute("aria-busy", "false");
@@ -30,6 +39,7 @@
     defaultCenter,
     defaultZoom,
   );
+  mapElement.leafletMap = map;
   const tiles = L.tileLayer(
     "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
     {
@@ -170,7 +180,7 @@
       countElement.textContent = `${total} ${total === 1 ? "tree" : "trees"}`;
       if (total) {
         const bounds = markerLayer.getBounds();
-        if (bounds.isValid()) {
+        if (bounds.isValid() && !censusShown()) {
           map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
         }
         updateMapMessage(
@@ -179,7 +189,9 @@
             : `${total} ${total === 1 ? "tree location is" : "tree locations are"} shown.`,
         );
       } else {
-        map.setView(defaultCenter, defaultZoom);
+        if (!censusShown()) {
+          map.setView(defaultCenter, defaultZoom);
+        }
         updateMapMessage("No tree records match these filters. No locations were plotted.");
       }
     } catch (error) {
