@@ -1,6 +1,10 @@
 import unittest
 from unittest.mock import patch
 
+from sqlalchemy import event
+
+from app.extensions import db
+from app.models import CensusTree
 from app.services.census import census_filter_options, load_census
 from tests.census_fixture import CensusTestCase
 
@@ -112,6 +116,40 @@ class CensusMapTests(CensusTestCase):
 
         self.assertEqual(data["total"], 5)
         self.assertEqual(len(data["items"]), 1)
+
+    def test_wide_bounds_at_close_zoom_stay_bounded(self):
+        self.load()
+        world = {"west": -180, "south": -90, "east": 180, "north": 90, "zoom": 19}
+
+        with patch("app.services.census.POINT_LIMIT", 1):
+            data = self.get(world).get_json()
+
+        self.assertEqual(data["total"], 5)
+        self.assertEqual(len(data["items"]), 1)
+
+    def test_zoomed_out_view_reads_the_census_once(self):
+        self.load()
+        statements = []
+
+        def record(_connection, _cursor, statement, *_rest):
+            if "census_trees" in statement:
+                statements.append(statement)
+
+        with self.app.app_context():
+            engine = db.engine
+        event.listen(engine, "before_cursor_execute", record)
+        self.addCleanup(event.remove, engine, "before_cursor_execute", record)
+
+        self.assertEqual(self.get(CITY).get_json()["total"], 5)
+
+        self.assertEqual(len(statements), 1, statements)
+
+    def test_pages_work_before_the_census_migration(self):
+        with self.app.app_context():
+            CensusTree.__table__.drop(db.engine)
+
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/map/").status_code, 200)
 
     def test_census_requires_sign_in(self):
         response = self.app.test_client().get("/map/census", query_string=CITY)

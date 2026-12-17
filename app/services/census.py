@@ -115,8 +115,15 @@ def ensure_census_loaded(app, path: Path = DEFAULT_CENSUS_PATH) -> None:
             app.logger.warning("Census not loaded: %s", error)
 
 
+def _table_ready():
+    """False until the census migration has run."""
+    return inspect(db.engine).has_table(CensusTree.__tablename__)
+
+
 def census_filter_options() -> tuple[list[str], list[str]]:
     """Species names and ward numbers present in the loaded census."""
+    if not _table_ready():
+        return [], []
     species = db.session.scalars(
         select(CensusTree.species_name)
         .distinct()
@@ -137,9 +144,13 @@ def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> d
     if ward:
         conditions.append(CensusTree.ward == ward)
 
-    total = db.session.scalar(select(func.count(CensusTree.id)).where(*conditions))
+    total = None
+    if zoom >= POINT_ZOOM:
+        total = db.session.scalar(
+            select(func.count(CensusTree.id)).where(*conditions)
+        )
 
-    if zoom >= POINT_ZOOM and total <= POINT_LIMIT:
+    if total is not None and total <= POINT_LIMIT:
         trees = db.session.scalars(
             select(CensusTree).where(*conditions).order_by(CensusTree.id)
         )
@@ -157,8 +168,9 @@ def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> d
         ]
         return {"mode": "points", "total": total, "items": items}
 
-    # A quarter of a map tile, about 64 pixels on screen.
-    cell = 360 / 2**zoom / 4
+    # A quarter of a map tile, about 64 pixels on screen. The second term keeps
+    # the reply small when the bounds are far wider than the zoom would show.
+    cell = max(360 / 2**zoom / 4, (east - west) / 64, (north - south) / 64)
     rows = db.session.execute(
         select(
             func.avg(CensusTree.latitude),
@@ -175,6 +187,7 @@ def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> d
         {"latitude": float(latitude), "longitude": float(longitude), "count": count}
         for latitude, longitude, count in rows
     ]
+    total = sum(item["count"] for item in items)
     return {"mode": "clusters", "total": total, "items": items}
 
 
@@ -183,6 +196,8 @@ def get_census_summary() -> dict | None:
     cached = current_app.extensions.get("census_summary")
     if cached:
         return cached
+    if not _table_ready():
+        return None
 
     total = db.session.scalar(select(func.count(CensusTree.id)))
     if not total:
