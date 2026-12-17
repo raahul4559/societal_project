@@ -118,7 +118,14 @@ class TreeMapTests(unittest.TestCase):
         self.assertIn(b"tree-map.js", response.data)
         map_script = self.client.get("/static/js/tree-map.js")
         self.assertIn(b"openstreetmap.org/copyright", map_script.data)
+        self.assertIn(b"const defaultCenter = [12.9716, 77.5946]", map_script.data)
+        self.assertIn(b"const defaultZoom = 12", map_script.data)
         map_script.close()
+        location_picker_script = self.client.get(
+            "/static/js/tree-location-picker.js"
+        )
+        self.assertIn(b"map.setView([12.9716, 77.5946], 12)", location_picker_script.data)
+        location_picker_script.close()
         self.assertIn(b"Surveyed", response.data)
         self.assertIn(b"Sample data", response.data)
         self.assertIn(b"Reset filters", response.data)

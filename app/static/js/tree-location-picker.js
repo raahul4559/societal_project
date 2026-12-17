@@ -84,7 +84,7 @@
     map.setView(existingCoordinates, 14);
     displayCoordinates(existingCoordinates);
   } else {
-    map.setView([20, 0], 2);
+    map.setView([12.9716, 77.5946], 12);
     displayCoordinates(null);
   }
 

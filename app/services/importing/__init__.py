@@ -15,6 +15,7 @@ from app.services.importing.inspection import (
     create_finalized_inspection_manifest,
     verify_inspection_fingerprint,
 )
+from app.services.importing.ksrsac_geojson import KSRSACGeoJSONFileAdapter
 from app.services.importing.policy import (
     SourcePermissionError,
     require_source_ingestion,
@@ -35,6 +36,7 @@ __all__ = [
     "InspectionCandidateResult",
     "InspectionFingerprintError",
     "KSRSACRestAdapter",
+    "KSRSACGeoJSONFileAdapter",
     "NormalizedTreeRecord",
     "OpenCityFileAdapter",
     "PersistenceResult",

@@ -370,7 +370,7 @@ def upgrade():
             name="ck_import_validation_issues_severity",
         ),
         sa.CheckConstraint(
-            "row_number IS NULL OR row_number > 0",
+            "`row_number` IS NULL OR `row_number` > 0",
             name="ck_import_validation_issues_positive_row_number",
         ),
         sa.CheckConstraint(

@@ -99,6 +99,12 @@ The `OpenCityFileAdapter` protocol separates:
 
 No concrete parser is selected until the original archive and license are available and inspected. ZIP/KMZ extraction must reject absolute paths, `..` traversal, symlinks, excessive entry counts, oversized expanded data, and unsupported members; only allow-listed content types may be read. Raw input and clean/rejected outputs remain separate.
 
+### KSRSAC GeoJSON file adapter
+
+`KSRSACGeoJSONFileAdapter` reads a FeatureCollection incrementally and fingerprints the original file. It maps `OBJECTID` to the stable source-row key, preserves `KGISTreeID` as the source tree ID, `TreeName` as the original species label, `WardNumber` as a source area code, and `Status` as an unnormalized source status. Point coordinates use the GeoJSON longitude/latitude default (`OGC:CRS84`); all original properties and the point geometry are retained.
+
+The adapter deliberately does not infer a census date, create species or ward catalog entries, or map `Status` to tree health. It rejects explicit CRS metadata it cannot verify and cannot normalize non-Point geometries. This parser does not create import batches, write database rows, activate a source, or expose records on the map; the permission gate and remaining import workflow are still required.
+
 ### KSRSAC REST adapter
 
 The `KSRSACRestAdapter` protocol separates:
@@ -106,7 +112,7 @@ The `KSRSACRestAdapter` protocol separates:
 1. `inspect_layer()`: inspect only the authorized layer metadata.
 2. `iter_records(inspection)`: read bounded, ordered pages and retain the service row identity, original `KGISTreeID`, raw `TreeName`, status, source CRS, and geometry.
 
-The app must call `require_source_ingestion()` before either adapter method and `require_source_public_display()` before exposing imported rows. Both permission state and enable flags are required. No implementation currently calls these protocols, and no KSRSAC endpoint is queried by TreeTrack.
+The app must call `require_source_ingestion()` before adapter-driven ingestion and `require_source_public_display()` before exposing imported rows. Both permission state and enable flags are required. No REST adapter implementation calls this protocol, and no KSRSAC endpoint is queried by TreeTrack.
 
 ## Duplicate detection and idempotency
 
@@ -162,4 +168,4 @@ Implemented in Stage 3: explicit row-accounting fields and completion reconcilia
 
 Implemented in Stage 3.2: immutable file inspection manifests and batch binding; expected counts derived from full-stream inspection; file/snapshot fingerprint verification before confirmation; ORM flush-bound transition enforcement with optimistic versioning; canonical duplicate issue counting and completion reconciliation.
 
-Not implemented: import routes or pages, concrete file parsing/extraction, remote KSRSAC requests, adapter-driven batch processing, map/dashboard/report integration, source seed rows, real-data import, or migration execution. The additive Alembic revision was not applied by this task. The actual persistent database migration state was not queried and remains unknown.
+Not implemented: import routes or pages, archive/KMZ parsing, adapter-driven batch processing, remote KSRSAC requests, map/dashboard/report integration, source seed rows, real-data import, or migration execution. A streaming parser exists for the supplied KSRSAC GeoJSON format only; it is not an ingestion workflow. The additive Alembic revision was not applied by this task. The actual persistent database migration state was not queried and remains unknown.

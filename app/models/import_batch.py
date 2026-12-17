@@ -132,7 +132,7 @@ class ImportBatch(IdMixin, TimestampMixin, db.Model):
         db.ForeignKey(
             "source_inspection_manifests.id",
             ondelete="RESTRICT",
-            name="fk_import_batches_inspection_manifest_id_source_inspection_manifests",
+            name="fk_import_batches_manifest_id",
         ),
         nullable=False,
     )

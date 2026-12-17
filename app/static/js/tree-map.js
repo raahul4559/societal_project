@@ -12,8 +12,8 @@
   const areaFilter = document.querySelector("#map-area-filter");
   const resetButton = document.querySelector("[data-map-reset]");
   const mapCard = document.querySelector(".tree-map-card");
-  const defaultCenter = [20, 0];
-  const defaultZoom = 2;
+  const defaultCenter = [12.9716, 77.5946];
+  const defaultZoom = 12;
 
   if (!window.L) {
     mapCard.setAttribute("aria-busy", "false");

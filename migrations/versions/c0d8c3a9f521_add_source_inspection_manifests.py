@@ -168,7 +168,7 @@ def upgrade():
             ["inspection_manifest_id"],
         )
         batch.create_foreign_key(
-            "fk_import_batches_inspection_manifest_id_source_inspection_manifests",
+            "fk_import_batches_manifest_id",
             "source_inspection_manifests",
             ["inspection_manifest_id"],
             ["id"],
@@ -249,7 +249,7 @@ def downgrade():
             type_="foreignkey",
         )
         batch.drop_constraint(
-            "fk_import_batches_inspection_manifest_id_source_inspection_manifests",
+            "fk_import_batches_manifest_id",
             type_="foreignkey",
         )
         batch.drop_constraint(
