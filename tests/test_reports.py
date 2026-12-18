@@ -182,7 +182,7 @@ class ReportTests(unittest.TestCase):
 
         report = self.client.get("/reports/")
         self.assertEqual(report.status_code, 200)
-        self.assertIn(b"Total tree count", report.data)
+        self.assertIn(b"Managed tree count", report.data)
         self.assertIn(b"3 matching records", report.data)
         self.assertIn(b"66.7%", report.data)
         self.assertIn(b"33.3%", report.data)

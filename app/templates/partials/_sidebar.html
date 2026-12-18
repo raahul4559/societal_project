@@ -2,6 +2,7 @@
 {% set navigation = [
   ("dashboard", "Dashboard", "/", "bi-grid-1x2"),
   ("trees", "Tree Inventory", "/trees", "bi-tree"),
+  ("census", "BBMP Census", url_for("trees.census_index"), "bi-database"),
   ("species", "Species", url_for("species.index"), "bi-flower1"),
   ("map", "Interactive Map", url_for("map.index"), "bi-map"),
   ("areas", "Areas", url_for("areas.index"), "bi-geo-alt"),

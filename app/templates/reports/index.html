@@ -3,7 +3,7 @@
 {% set active_page = "reports" %}
 {% set page_title = "Statistics & Reports" %}
 {% set page_eyebrow = "INVENTORY REPORTS" %}
-{% set page_description = "Filter live tree records and review population summaries from your inventory." %}
+{% set page_description = "Review managed inventory and BBMP census statistics as separate data sources." %}
 {% set page_action_label = "Download CSV" %}
 {% set page_action_href = url_for(
   "reports.export_csv",
@@ -19,6 +19,71 @@
 
 {% block content %}
   {% include "partials/_page_header.html" %}
+
+  <nav class="census-dataset-nav" aria-label="Report datasets">
+    <a class="button button-primary" href="{{ url_for('reports.index') }}" aria-current="page">Managed inventory report</a>
+    <a class="button button-secondary" href="{{ url_for('reports.census') }}">BBMP census statistics</a>
+  </nav>
+
+  {% if census_summary %}
+    <section class="surface-card census-summary" data-census-report-summary
+             aria-label="BBMP census report summary">
+      <div class="section-heading">
+        <div>
+          <h2>BBMP tree census, July 2026</h2>
+          <p>
+            {{ "{:,}".format(census_summary.total) }} source records across
+            {{ census_summary.ward_count }} wards:
+            {{ "{:,}".format(census_summary.tree_count) }} labelled trees,
+            {{ "{:,}".format(census_summary.complaint_count) }} complaints, and
+            {{ "{:,}".format(census_summary.unclassified_count) }} without status.
+            This published dataset is separate from the managed inventory report below.
+          </p>
+        </div>
+        <a class="text-link" href="{{ url_for('reports.census') }}">
+          Open census statistics and report <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+    </section>
+    <section class="metric-grid report-metrics" aria-label="BBMP census summary">
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-blue"><i class="bi bi-database" aria-hidden="true"></i></span>
+          <span class="metric-trend">Published source</span>
+        </div>
+        <p class="metric-label">BBMP census records</p>
+        <p class="metric-value">{{ "{:,}".format(census_summary.total) }}</p>
+        <p class="metric-footnote">All July 2026 source rows</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+          <span class="metric-trend">Source status = tree</span>
+        </div>
+        <p class="metric-label">Census tree records</p>
+        <p class="metric-value">{{ "{:,}".format(census_summary.tree_count) }}</p>
+        <p class="metric-footnote">Complaints and unknown statuses excluded</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+          <span class="metric-trend">Published source</span>
+        </div>
+        <p class="metric-label">Census species labels</p>
+        <p class="metric-value">{{ census_summary.species_count }}</p>
+        <p class="metric-footnote">Not merged into the editable catalog</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+          <span class="metric-trend">Published source</span>
+        </div>
+        <p class="metric-label">Census wards</p>
+        <p class="metric-value">{{ census_summary.ward_count }}</p>
+        <p class="metric-footnote">Ward numbers represented in the source</p>
+      </article>
+    </section>
+  {% endif %}
 
   <section class="inventory-filters" aria-label="Filter reports">
     <form class="inventory-filter-form report-filter-form"
@@ -91,9 +156,9 @@
         <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
         <span class="metric-trend">Matching records</span>
       </div>
-      <p class="metric-label">Total tree count</p>
+      <p class="metric-label">Managed tree count</p>
       <p class="metric-value">{{ total_tree_count }}</p>
-      <p class="metric-footnote">For the selected search and filters</p>
+      <p class="metric-footnote">Filtered managed inventory only</p>
     </article>
     <article class="metric-card">
       <div class="metric-topline">

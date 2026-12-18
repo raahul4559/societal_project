@@ -1,5 +1,6 @@
 from flask import abort, flash, redirect, render_template, request, url_for
 
+from app.services.census import get_census_report_data
 from app.services.catalog_management import (
     CatalogEntryInUse,
     CatalogPersistenceError,
@@ -42,9 +43,12 @@ def _render_form(form, *, mode, species=None, status=200):
 
 @species_blueprint.get("/")
 def index():
+    census_data = get_census_report_data()
     return render_template(
         "species/index.html",
         species_records=list_species(),
+        census_species=census_data["species_population"] if census_data else [],
+        census_record_count=census_data["total"] if census_data else 0,
         breadcrumbs=[{"label": "Species"}],
     )
 

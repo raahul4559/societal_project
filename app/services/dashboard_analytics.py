@@ -6,6 +6,7 @@ from sqlalchemy.orm import joinedload
 from app.extensions import db
 from app.models import Area, Species, Tree
 from app.models.base import utcnow
+from app.services.census import get_census_summary
 
 
 RECENT_DAYS = 30
@@ -29,8 +30,13 @@ def get_dashboard_data():
         .label("recent_trees"),
     )
     metrics = db.session.execute(metrics_statement).one()
+    managed_tree_count = metrics.total_trees
+    census = get_census_summary()
+    census_tree_count = int(census["tree_count"] or 0) if census else 0
     stats = {
-        "total_trees": metrics.total_trees,
+        "total_trees": managed_tree_count + census_tree_count,
+        "managed_trees": managed_tree_count,
+        "census_trees": census_tree_count,
         "total_species": metrics.total_species,
         "total_areas": metrics.total_areas,
         "recent_trees": metrics.recent_trees,
@@ -67,7 +73,7 @@ def get_dashboard_data():
             "common_name": row.common_name,
             "scientific_name": row.scientific_name,
             "tree_count": row.tree_count,
-            "share_percent": _share(row.tree_count, stats["total_trees"]),
+            "share_percent": _share(row.tree_count, managed_tree_count),
         }
         for row in species_rows
     ]
@@ -77,7 +83,7 @@ def get_dashboard_data():
             "code": row.code,
             "name": row.name,
             "tree_count": row.tree_count,
-            "share_percent": _share(row.tree_count, stats["total_trees"]),
+            "share_percent": _share(row.tree_count, managed_tree_count),
         }
         for row in area_rows
     ]
@@ -111,7 +117,7 @@ def get_dashboard_data():
         )
 
     chart_data = {
-        "total_trees": stats["total_trees"],
+        "total_trees": managed_tree_count,
         "species": {
             "labels": [item["label"] for item in species_data],
             "counts": [item["tree_count"] for item in species_data],

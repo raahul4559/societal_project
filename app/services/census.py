@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import delete, func, insert, inspect, select
+from sqlalchemy import case, delete, func, insert, inspect, select
 
 from app.extensions import db
 from app.models import CensusTree
@@ -28,6 +28,7 @@ BATCH_SIZE = 5000
 # Single trees are sent only from this zoom, and only up to this many.
 POINT_ZOOM = 17
 POINT_LIMIT = 2000
+CENSUS_PAGE_SIZE = 25
 
 
 class CensusFileError(Exception):
@@ -133,6 +134,101 @@ def census_filter_options() -> tuple[list[str], list[str]]:
     return list(species), sorted(wards, key=lambda ward: (len(ward), ward))
 
 
+def list_census_trees(*, species=None, ward=None, page=1):
+    """Return one filtered census page without mixing it into managed trees."""
+    if not _table_ready():
+        return None
+    statement = select(CensusTree)
+    if species:
+        statement = statement.where(CensusTree.species_name == species)
+    if ward:
+        statement = statement.where(CensusTree.ward == ward)
+    return db.paginate(
+        statement.order_by(CensusTree.id),
+        page=page,
+        per_page=CENSUS_PAGE_SIZE,
+        error_out=False,
+    )
+
+
+def get_census_report_data(*, species=None, ward=None, page=1):
+    """Return source-specific status, species, ward and record reports."""
+    if not _table_ready():
+        return None
+
+    conditions = []
+    if species:
+        conditions.append(CensusTree.species_name == species)
+    if ward:
+        conditions.append(CensusTree.ward == ward)
+
+    counts = db.session.execute(
+        select(
+            func.count(CensusTree.id).label("total"),
+            func.sum(case((CensusTree.status == 1, 1), else_=0)).label("tree_count"),
+            func.sum(case((CensusTree.status == 0, 1), else_=0)).label(
+                "complaint_count"
+            ),
+            func.sum(case((CensusTree.status.is_(None), 1), else_=0)).label(
+                "unclassified_count"
+            ),
+            func.count(func.distinct(CensusTree.species_name)).label("species_count"),
+            func.count(func.distinct(CensusTree.ward)).label("ward_count"),
+        )
+        .where(*conditions)
+    ).one()
+    total = counts.total or 0
+
+    species_rows = db.session.execute(
+        select(CensusTree.species_name, func.count(CensusTree.id).label("count"))
+        .where(*conditions)
+        .group_by(CensusTree.species_name)
+        .order_by(func.count(CensusTree.id).desc(), CensusTree.species_name)
+    ).all()
+    species_population = [
+        {
+            "name": row.species_name,
+            "count": row.count,
+            "share_percent": round(row.count * 100 / total, 1) if total else 0,
+        }
+        for row in species_rows
+    ]
+
+    ward_rows = db.session.execute(
+        select(CensusTree.ward, func.count(CensusTree.id).label("count"))
+        .where(*conditions)
+        .group_by(CensusTree.ward)
+        .order_by(CensusTree.ward)
+    ).all()
+    ward_population = [
+        {
+            "ward": row.ward,
+            "count": row.count,
+            "share_percent": round(row.count * 100 / total, 1) if total else 0,
+        }
+        for row in ward_rows
+    ]
+
+    statement = select(CensusTree).where(*conditions).order_by(CensusTree.id)
+    pagination = db.paginate(
+        statement,
+        page=page,
+        per_page=CENSUS_PAGE_SIZE,
+        error_out=False,
+    )
+    return {
+        "pagination": pagination,
+        "total": total,
+        "tree_count": counts.tree_count or 0,
+        "complaint_count": counts.complaint_count or 0,
+        "unclassified_count": counts.unclassified_count or 0,
+        "species_count": counts.species_count or 0,
+        "ward_count": counts.ward_count or 0,
+        "species_population": species_population,
+        "ward_population": ward_population,
+    }
+
+
 def census_in_view(west, south, east, north, zoom, species=None, ward=None) -> dict:
     """Census trees inside the bounds, grouped unless zoomed in closely."""
     conditions = [
@@ -199,8 +295,26 @@ def get_census_summary() -> dict | None:
     if not _table_ready():
         return None
 
-    total = db.session.scalar(select(func.count(CensusTree.id)))
-    if not total:
+    counts = db.session.execute(
+        select(
+            func.count(CensusTree.id).label("total"),
+            func.count(func.distinct(CensusTree.ward)).label("ward_count"),
+            func.count(func.distinct(CensusTree.species_name)).label(
+                "species_count"
+            ),
+            func.sum(case((CensusTree.status == 1, 1), else_=0)).label("tree_count"),
+            func.sum(
+                case((CensusTree.status == 0, 1), else_=0)
+            ).label("complaint_count"),
+            func.sum(
+                case((CensusTree.status.is_(None), 1), else_=0)
+            ).label("unclassified_count"),
+            func.sum(
+                case((CensusTree.species_name == "Others", 1), else_=0)
+            ).label("others"),
+        )
+    ).one()
+    if not counts.total:
         return None
 
     count = func.count(CensusTree.id)
@@ -212,13 +326,13 @@ def get_census_summary() -> dict | None:
         .limit(10)
     )
     summary = {
-        "total": total,
-        "ward_count": db.session.scalar(
-            select(func.count(func.distinct(CensusTree.ward)))
-        ),
-        "others": db.session.scalar(
-            select(count).where(CensusTree.species_name == "Others")
-        ),
+        "total": counts.total,
+        "ward_count": counts.ward_count,
+        "species_count": counts.species_count,
+        "tree_count": counts.tree_count,
+        "complaint_count": counts.complaint_count,
+        "unclassified_count": counts.unclassified_count,
+        "others": counts.others,
         "top_species": [(name, number) for name, number in top_species],
     }
     current_app.extensions["census_summary"] = summary

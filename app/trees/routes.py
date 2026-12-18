@@ -1,5 +1,10 @@
 from flask import abort, flash, redirect, render_template, request, url_for
 
+from app.services.census import (
+    census_filter_options,
+    get_census_summary,
+    list_census_trees,
+)
 from app.services.tree_inventory import (
     CatalogSelectionError,
     SORT_COLUMNS,
@@ -95,6 +100,8 @@ def index():
         direction=direction,
         page=page,
     )
+    census_summary = get_census_summary()
+    census_preview = list_census_trees(page=1)
     sort_links = {
         column: url_for(
             "trees.index",
@@ -120,6 +127,40 @@ def index():
         direction=direction,
         sort_links=sort_links,
         has_filters=bool(search or species_id or area_id),
+        census_summary=census_summary,
+        census_preview=census_preview,
+    )
+
+
+@trees_blueprint.get("/census")
+def census_index():
+    species_options, ward_options = census_filter_options()
+    selected_species = request.args.get("species", "").strip()
+    selected_ward = request.args.get("ward", "").strip()
+    if selected_species and selected_species not in species_options:
+        abort(400, description="Invalid census species filter.")
+    if selected_ward and selected_ward not in ward_options:
+        abort(400, description="Invalid census ward filter.")
+    try:
+        page = int(request.args.get("page", "1"))
+    except ValueError:
+        abort(400, description="Invalid census inventory page.")
+    if page < 1:
+        abort(400, description="Invalid census inventory page.")
+
+    pagination = list_census_trees(
+        species=selected_species,
+        ward=selected_ward,
+        page=page,
+    )
+    return render_template(
+        "trees/census.html",
+        pagination=pagination,
+        species_options=species_options,
+        ward_options=ward_options,
+        selected_species=selected_species,
+        selected_ward=selected_ward,
+        has_filters=bool(selected_species or selected_ward),
     )
 
 

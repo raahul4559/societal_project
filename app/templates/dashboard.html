@@ -3,7 +3,7 @@
 {% set active_page = "dashboard" %}
 {% set page_title = "Dashboard" %}
 {% set page_eyebrow = "LIVE INVENTORY" %}
-{% set page_description = "A real-time summary of the trees, species, and areas in your database." %}
+{% set page_description = "A real-time summary of managed inventory and BBMP census data." %}
 
 {% block title %}Dashboard | TreeTrack{% endblock %}
 
@@ -14,18 +14,25 @@
     <article class="metric-card" data-dashboard-stat="trees">
       <div class="metric-topline">
         <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
-        <span class="metric-trend">All records</span>
+        <span class="metric-trend">{% if census %}Managed + BBMP{% else %}All records{% endif %}</span>
       </div>
       <p class="metric-label">Total trees</p>
       <p class="metric-value">{{ dashboard_stats.total_trees }}</p>
-      <p class="metric-footnote">In the tree inventory</p>
+      <p class="metric-footnote">
+        {% if census %}
+          {{ "{:,}".format(dashboard_stats.managed_trees) }} managed +
+          {{ "{:,}".format(dashboard_stats.census_trees) }} BBMP census trees
+        {% else %}
+          In the tree inventory
+        {% endif %}
+      </p>
     </article>
     <article class="metric-card" data-dashboard-stat="species">
       <div class="metric-topline">
         <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
         <span class="metric-trend">Diversity</span>
       </div>
-      <p class="metric-label">Total species</p>
+      <p class="metric-label">Managed species</p>
       <p class="metric-value">{{ dashboard_stats.total_species }}</p>
       <p class="metric-footnote">In the species catalog</p>
     </article>
@@ -34,7 +41,7 @@
         <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
         <span class="metric-trend">Coverage</span>
       </div>
-      <p class="metric-label">Total areas</p>
+      <p class="metric-label">Managed areas</p>
       <p class="metric-value">{{ dashboard_stats.total_areas }}</p>
       <p class="metric-footnote">In the areas catalog</p>
     </article>
@@ -47,6 +54,35 @@
       <p class="metric-value">{{ dashboard_stats.recent_trees }}</p>
       <p class="metric-footnote">Based on database creation dates</p>
     </article>
+    {% if census %}
+      <article class="metric-card" data-dashboard-stat="census-records">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-blue"><i class="bi bi-tree-fill" aria-hidden="true"></i></span>
+          <span class="metric-trend">Published source</span>
+        </div>
+        <p class="metric-label">BBMP census records</p>
+        <p class="metric-value">{{ "{:,}".format(census.total) }}</p>
+        <p class="metric-footnote">Separate from managed inventory</p>
+      </article>
+      <article class="metric-card" data-dashboard-stat="census-species">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-sage"><i class="bi bi-flower1" aria-hidden="true"></i></span>
+          <span class="metric-trend">BBMP source</span>
+        </div>
+        <p class="metric-label">Census species labels</p>
+        <p class="metric-value">{{ census.species_count }}</p>
+        <p class="metric-footnote">Distinct labels in the published source</p>
+      </article>
+      <article class="metric-card" data-dashboard-stat="census-wards">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-amber"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+          <span class="metric-trend">BBMP source</span>
+        </div>
+        <p class="metric-label">Census wards</p>
+        <p class="metric-value">{{ census.ward_count }}</p>
+        <p class="metric-footnote">Wards represented in the source</p>
+      </article>
+    {% endif %}
   </section>
 
   <section class="quick-actions" aria-labelledby="quick-actions-heading">
@@ -74,12 +110,19 @@
         <div>
           <h2 id="census-summary-heading">BBMP tree census, July 2026</h2>
           <p>
-            {{ "{:,}".format(census.total) }} trees across {{ census.ward_count }} wards.
+            {{ "{:,}".format(census.total) }} source records across {{ census.ward_count }} wards:
+            {{ "{:,}".format(census.tree_count) }} trees,
+            {{ "{:,}".format(census.complaint_count) }} complaints, and
+            {{ "{:,}".format(census.unclassified_count) }} without a status.
             {{ "{:,}".format(census.others) }} are recorded only as &ldquo;Others&rdquo;.
-            Published data, not part of your inventory.
+            Published source data, separate from your managed inventory.
           </p>
         </div>
-        <a class="text-link" href="{{ url_for('map.index') }}">See on map <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <div>
+          <a class="text-link" href="{{ url_for('trees.census_index') }}">Browse census <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <a class="text-link" href="{{ url_for('reports.census') }}">Census statistics &amp; reports <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+          <a class="text-link" href="{{ url_for('map.index') }}">See on map <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
       </div>
       <div class="table-scroll dashboard-table-scroll">
         <table class="inventory-table">
@@ -106,8 +149,8 @@
     <article class="surface-card dashboard-chart-card">
       <div class="section-heading">
         <div>
-          <h2>Species-wise tree distribution</h2>
-          <p>Registered tree records for each species</p>
+          <h2>Managed species distribution</h2>
+          <p>TreeTrack inventory records only; census species are summarized above</p>
         </div>
         <span class="chart-unit">TREES</span>
       </div>
@@ -115,10 +158,10 @@
         <canvas id="species-distribution-chart"
                 role="img"
                 aria-label="Bar chart showing tree counts by species"
-                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+                {% if not chart_data.total_trees %}hidden{% endif %}></canvas>
         <p class="chart-empty-state"
            data-chart-empty="species"
-           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+           {% if chart_data.total_trees %}hidden{% endif %}>
           Add tree records to see species distribution.
         </p>
       </div>
@@ -141,10 +184,10 @@
         <canvas id="area-population-chart"
                 role="img"
                 aria-label="Bar chart showing tree counts by area"
-                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+                {% if not chart_data.total_trees %}hidden{% endif %}></canvas>
         <p class="chart-empty-state"
            data-chart-empty="areas"
-           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+           {% if chart_data.total_trees %}hidden{% endif %}>
           Add tree records and managed areas to see area population.
         </p>
       </div>
@@ -167,10 +210,10 @@
         <canvas id="population-share-chart"
                 role="img"
                 aria-label="Doughnut chart showing percentage of trees by species"
-                {% if not dashboard_stats.total_trees %}hidden{% endif %}></canvas>
+                {% if not chart_data.total_trees %}hidden{% endif %}></canvas>
         <p class="chart-empty-state"
            data-chart-empty="shares"
-           {% if dashboard_stats.total_trees %}hidden{% endif %}>
+           {% if chart_data.total_trees %}hidden{% endif %}>
           Population percentages will appear when tree records are added.
         </p>
       </div>

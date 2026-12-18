@@ -61,4 +61,36 @@
       </div>
     {% endif %}
   </section>
+
+  {% if census_wards %}
+    <section class="inventory-surface" aria-labelledby="census-wards-title">
+      <div class="inventory-table-heading">
+        <div>
+          <h2 id="census-wards-title">BBMP census wards</h2>
+          <p>{{ census_wards|length }} wards across {{ "{:,}".format(census_record_count) }} published records</p>
+        </div>
+        <a class="text-link" href="{{ url_for('reports.census') }}">Open census report</a>
+      </div>
+      <div class="table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th scope="col">Census ward</th>
+              <th scope="col">Source records</th>
+              <th scope="col">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in census_wards %}
+              <tr>
+                <td>Ward {{ item.ward }}</td>
+                <td>{{ "{:,}".format(item.count) }}</td>
+                <td>{{ "%.1f"|format(item.share_percent) }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}

@@ -3,12 +3,73 @@
 {% set active_page = "trees" %}
 {% set page_title = "Tree inventory" %}
 {% set page_eyebrow = "FIELD RECORDS" %}
-{% set page_description = "Search, review, and maintain your managed tree records." %}
+{% set page_description = "Manage TreeTrack records and browse the published BBMP census." %}
 
 {% block title %}Tree inventory | TreeTrack{% endblock %}
 
 {% block content %}
   {% include "partials/_page_header.html" %}
+
+  {% if census_summary %}
+    <nav class="census-dataset-nav" aria-label="Inventory datasets">
+      <a class="button button-primary" href="{{ url_for('trees.index') }}" aria-current="page">Managed trees</a>
+      <a class="button button-secondary" href="{{ url_for('trees.census_index') }}">
+        BBMP census · {{ "{:,}".format(census_summary.total) }} records
+      </a>
+    </nav>
+    <section class="surface-card census-summary" data-census-inventory-summary
+             aria-label="Published BBMP census records">
+      <div class="section-heading">
+        <div>
+          <h2>BBMP tree census, July 2026</h2>
+          <p>
+            {{ "{:,}".format(census_summary.total) }} published source records across
+            {{ census_summary.ward_count }} wards. Kept separate from managed tree records.
+          </p>
+        </div>
+        <a class="text-link" href="{{ url_for('trees.census_index') }}">
+          Browse census records <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+    </section>
+    {% if census_preview and census_preview.items %}
+      <section class="inventory-surface" aria-labelledby="census-preview-heading">
+        <div class="inventory-table-heading">
+          <div>
+            <h2 id="census-preview-heading">BBMP census records</h2>
+            <p>Showing {{ [census_preview.items|length, 5]|min }} of {{ "{:,}".format(census_preview.total) }} published source records</p>
+          </div>
+          <a class="text-link" href="{{ url_for('trees.census_index') }}">Browse all census records</a>
+        </div>
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Source tree ID</th>
+                <th scope="col">Species label</th>
+                <th scope="col">Ward</th>
+                <th scope="col">Source status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tree in census_preview.items[:5] %}
+                <tr>
+                  <td>{{ tree.source_tree_id }}</td>
+                  <td>{{ tree.species_name }}</td>
+                  <td>{{ tree.ward }}</td>
+                  <td>
+                    {% if tree.status == 1 %}Tree
+                    {% elif tree.status == 0 %}Complaint raised
+                    {% else %}Not recorded{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+  {% endif %}
 
   <section class="inventory-filters" aria-label="Filter tree inventory">
     <form class="inventory-filter-form" method="get" action="{{ url_for('trees.index') }}">
@@ -60,10 +121,10 @@
   <section class="inventory-surface" aria-labelledby="inventory-results-title">
     <div class="inventory-table-heading">
       <div>
-        <h2 id="inventory-results-title">All trees</h2>
+        <h2 id="inventory-results-title">Managed trees</h2>
         <p>{{ pagination.total }} {{ "record" if pagination.total == 1 else "records" }}</p>
       </div>
-      <span class="inventory-updated"><i class="bi bi-database-check" aria-hidden="true"></i> Live inventory</span>
+      <span class="inventory-updated"><i class="bi bi-database-check" aria-hidden="true"></i> Managed inventory</span>
     </div>
 
     {% if pagination.items %}

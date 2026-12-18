@@ -12,17 +12,10 @@
   const areaFilter = document.querySelector("#map-area-filter");
   const resetButton = document.querySelector("[data-map-reset]");
   const mapCard = document.querySelector(".tree-map-card");
-<<<<<<< HEAD
-  const defaultCenter = [12.9716, 77.5946];
-  const defaultZoom = 12;
-=======
-  const hasCensus = Boolean(mapElement.dataset.censusUrl);
-  // With census data the map opens on Bengaluru instead of the whole world.
-  const defaultCenter = hasCensus ? [12.97, 77.59] : [20, 0];
-  const defaultZoom = hasCensus ? 12 : 2;
   const censusShown = () =>
     Boolean(document.querySelector("[data-census-toggle]")?.checked);
->>>>>>> 41137921996e96db70659d43f3c8f3e56b0c118d
+  const defaultCenter = [12.9716, 77.5946];
+  const defaultZoom = 12;
 
   if (!window.L) {
     mapCard.setAttribute("aria-busy", "false");
@@ -49,7 +42,10 @@
     },
   ).addTo(map);
   const markerLayer = L.markerClusterGroup
-    ? L.markerClusterGroup({ showCoverageOnHover: false })
+    ? L.markerClusterGroup({
+        showCoverageOnHover: false,
+        chunkedLoading: true,
+      })
     : L.featureGroup();
   markerLayer.addTo(map);
 

@@ -10,8 +10,16 @@ from flask import (
     stream_with_context,
     url_for,
 )
+from sqlalchemy import select
 
+from app.extensions import db
+from app.models import CensusTree
 from app.reports import reports_blueprint
+from app.services.census import (
+    census_filter_options,
+    get_census_report_data,
+    get_census_summary,
+)
 from app.services.reporting import (
     ReportFilters,
     get_report_data,
@@ -138,6 +146,60 @@ def _csv_stream(filters):
         buffer.truncate(0)
 
 
+def _read_census_filters():
+    selected_species = request.args.get("species", "").strip()
+    selected_ward = request.args.get("ward", "").strip()
+    species_options, ward_options = census_filter_options()
+    if selected_species and selected_species not in species_options:
+        abort(400, description="Invalid census species filter.")
+    if selected_ward and selected_ward not in ward_options:
+        abort(400, description="Invalid census ward filter.")
+    return selected_species, selected_ward, species_options, ward_options
+
+
+def _census_csv_stream(species, ward):
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(
+        (
+            "Source record ID",
+            "Source tree ID",
+            "Species label",
+            "Ward",
+            "Source status",
+            "Latitude",
+            "Longitude",
+        )
+    )
+    yield "\ufeff" + buffer.getvalue()
+    buffer.seek(0)
+    buffer.truncate(0)
+
+    statement = select(CensusTree).order_by(CensusTree.id)
+    if species:
+        statement = statement.where(CensusTree.species_name == species)
+    if ward:
+        statement = statement.where(CensusTree.ward == ward)
+    records = db.session.execute(
+        statement.execution_options(yield_per=500)
+    ).scalars()
+    for tree in records:
+        writer.writerow(
+            (
+                tree.id,
+                _safe_csv_text(tree.source_tree_id),
+                _safe_csv_text(tree.species_name),
+                _safe_csv_text(tree.ward),
+                "" if tree.status is None else tree.status,
+                f"{tree.latitude:.6f}",
+                f"{tree.longitude:.6f}",
+            )
+        )
+        yield buffer.getvalue()
+        buffer.seek(0)
+        buffer.truncate(0)
+
+
 @reports_blueprint.get("/")
 def index():
     filters = _read_filters()
@@ -151,8 +213,50 @@ def index():
         species_options=species_options,
         area_options=area_options,
         has_filters=filters.has_filters,
+        census_summary=get_census_summary(),
         breadcrumbs=[{"label": "Statistics & Reports"}],
     )
+
+
+@reports_blueprint.get("/census")
+def census():
+    page = _optional_page()
+    selected_species, selected_ward, species_options, ward_options = (
+        _read_census_filters()
+    )
+    report_data = get_census_report_data(
+        species=selected_species,
+        ward=selected_ward,
+        page=page,
+    )
+    return render_template(
+        "reports/census.html",
+        **(report_data or {}),
+        census_available=report_data is not None,
+        selected_species=selected_species,
+        selected_ward=selected_ward,
+        species_options=species_options,
+        ward_options=ward_options,
+        has_filters=bool(selected_species or selected_ward),
+        breadcrumbs=[
+            {"label": "Statistics & Reports", "href": url_for("reports.index")},
+            {"label": "BBMP census report"},
+        ],
+    )
+
+
+@reports_blueprint.get("/census/export.csv")
+def export_census_csv():
+    selected_species, selected_ward, _, _ = _read_census_filters()
+    response = Response(
+        stream_with_context(_census_csv_stream(selected_species, selected_ward)),
+        mimetype="text/csv",
+    )
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="bbmp-census-report.csv"'
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @reports_blueprint.get("/export.csv")

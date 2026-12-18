@@ -2887,3 +2887,14 @@ a:focus-visible {
 .census-summary {
   margin: 16px 0;
 }
+
+.census-dataset-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.census-report-link {
+  margin: 0 20px 16px;
+}

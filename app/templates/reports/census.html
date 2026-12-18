@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% set active_page = "census" %}
+{% set page_title = "BBMP census statistics" %}
+{% set page_eyebrow = "PUBLISHED SOURCE REPORT" %}
+{% set page_description = "July 2026 census statistics, shown separately from TreeTrack's managed inventory." %}
+{% if census_available %}
+  {% set page_action_label = "Download census CSV" %}
+  {% set page_action_href = url_for(
+    "reports.export_census_csv",
+    species=selected_species or none,
+    ward=selected_ward or none
+  ) %}
+  {% set page_action_icon = "bi-download" %}
+{% endif %}
+
+{% block title %}BBMP census statistics | TreeTrack{% endblock %}
+
+{% block content %}
+  {% include "partials/_page_header.html" %}
+
+  <nav class="census-dataset-nav" aria-label="Report datasets">
+    <a class="button button-secondary" href="{{ url_for('reports.index') }}">Managed inventory report</a>
+    <a class="button button-primary" href="{{ url_for('reports.census') }}" aria-current="page">BBMP census report</a>
+  </nav>
+
+  {% if census_available %}
+    <section class="inventory-filters" aria-label="Filter census report">
+      <form class="inventory-filter-form"
+            method="get"
+            action="{{ url_for('reports.census') }}">
+        <div class="filter-field">
+          <label for="census-report-species">Species</label>
+          <select id="census-report-species" name="species">
+            <option value="">All census species</option>
+            {% for name in species_options %}
+              <option value="{{ name }}"{% if selected_species == name %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="census-report-ward">Ward</label>
+          <select id="census-report-ward" name="ward">
+            <option value="">All wards</option>
+            {% for ward in ward_options %}
+              <option value="{{ ward }}"{% if selected_ward == ward %} selected{% endif %}>Ward {{ ward }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary filter-submit" type="submit">
+            <i class="bi bi-funnel" aria-hidden="true"></i> Apply
+          </button>
+          {% if has_filters %}
+            <a class="filter-reset" href="{{ url_for('reports.census') }}">Clear</a>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+
+    <section class="metric-grid report-metrics" aria-label="BBMP census totals">
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-green"><i class="bi bi-tree" aria-hidden="true"></i></span>
+          <span class="metric-trend">Filtered source rows</span>
+        </div>
+        <p class="metric-label">Total census records</p>
+        <p class="metric-value">{{ "{:,}".format(total) }}</p>
+        <p class="metric-footnote">From the July 2026 published census</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-sage"><i class="bi bi-tree-fill" aria-hidden="true"></i></span>
+          <span class="metric-trend">Status 1</span>
+        </div>
+        <p class="metric-label">Records labelled tree</p>
+        <p class="metric-value">{{ "{:,}".format(tree_count) }}</p>
+        <p class="metric-footnote">Source status, not a health assessment</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-amber"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
+          <span class="metric-trend">Status 0</span>
+        </div>
+        <p class="metric-label">Complaint records</p>
+        <p class="metric-value">{{ "{:,}".format(complaint_count) }}</p>
+        <p class="metric-footnote">Complaint raised in source</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-topline">
+          <span class="metric-icon metric-icon-blue"><i class="bi bi-question-circle" aria-hidden="true"></i></span>
+          <span class="metric-trend">No source status</span>
+        </div>
+        <p class="metric-label">Unclassified records</p>
+        <p class="metric-value">{{ "{:,}".format(unclassified_count) }}</p>
+        <p class="metric-footnote">Status missing in source data</p>
+      </article>
+    </section>
+
+    <section class="report-population-grid" aria-label="Census species and ward statistics">
+      <article class="inventory-surface report-population-card">
+        <div class="inventory-table-heading">
+          <div>
+            <h2>Census species distribution</h2>
+            <p>{{ species_count }} species labels in the selected records</p>
+          </div>
+        </div>
+        {% if species_population %}
+          <div class="table-scroll">
+            <table class="inventory-table">
+              <thead>
+                <tr><th scope="col">Source species label</th><th scope="col">Records</th><th scope="col">Share</th></tr>
+              </thead>
+              <tbody>
+                {% for item in species_population %}
+                  <tr>
+                    <td>{{ item.name }}</td>
+                    <td>{{ "{:,}".format(item.count) }}</td>
+                    <td>{{ "%.1f"|format(item.share_percent) }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="inventory-empty-state report-empty-state">
+            <h3>No census species match these filters</h3>
+          </div>
+        {% endif %}
+      </article>
+
+      <article class="inventory-surface report-population-card">
+        <div class="inventory-table-heading">
+          <div>
+            <h2>Census ward distribution</h2>
+            <p>{{ ward_count }} wards in the selected records</p>
+          </div>
+        </div>
+        {% if ward_population %}
+          <div class="table-scroll">
+            <table class="inventory-table">
+              <thead>
+                <tr><th scope="col">Ward number</th><th scope="col">Records</th><th scope="col">Share</th></tr>
+              </thead>
+              <tbody>
+                {% for item in ward_population %}
+                  <tr>
+                    <td>Ward {{ item.ward }}</td>
+                    <td>{{ "{:,}".format(item.count) }}</td>
+                    <td>{{ "%.1f"|format(item.share_percent) }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="inventory-empty-state report-empty-state">
+            <h3>No wards match these filters</h3>
+          </div>
+        {% endif %}
+      </article>
+    </section>
+
+    <section class="inventory-surface report-inventory" aria-labelledby="census-report-records-heading">
+      <div class="inventory-table-heading">
+        <div>
+          <h2 id="census-report-records-heading">Census source records</h2>
+          <p>{{ "{:,}".format(pagination.total) }} matching records · page {{ pagination.page }} of {{ pagination.pages or 1 }}</p>
+        </div>
+        <a class="text-link" href="{{ url_for('trees.census_index', species=selected_species or none, ward=selected_ward or none) }}">
+          Open census inventory <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+
+      {% if pagination.items %}
+        <div class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Source record</th>
+                <th scope="col">Source tree ID</th>
+                <th scope="col">Species label</th>
+                <th scope="col">Ward</th>
+                <th scope="col">Source status</th>
+                <th scope="col">Coordinates</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tree in pagination.items %}
+                <tr>
+                  <td>{{ tree.id }}</td>
+                  <td>{{ tree.source_tree_id }}</td>
+                  <td>{{ tree.species_name }}</td>
+                  <td>{{ tree.ward }}</td>
+                  <td>{% if tree.status == 1 %}Tree{% elif tree.status == 0 %}Complaint raised{% else %}Not recorded{% endif %}</td>
+                  <td class="coordinate-cell">{{ "%.6f"|format(tree.latitude) }}, {{ "%.6f"|format(tree.longitude) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if pagination.pages > 1 %}
+          <nav class="pagination-nav" aria-label="Census report pages">
+            <span class="pagination-summary">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+            <div class="pagination-controls">
+              {% if pagination.has_prev %}
+                <a class="pagination-button" href="{{ url_for('reports.census', species=selected_species or none, ward=selected_ward or none, page=pagination.prev_num) }}" aria-label="Previous page"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+              {% endif %}
+              {% for page_number in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+                {% if page_number %}
+                  {% if page_number == pagination.page %}
+                    <span class="pagination-button is-current" aria-current="page">{{ page_number }}</span>
+                  {% else %}
+                    <a class="pagination-button" href="{{ url_for('reports.census', species=selected_species or none, ward=selected_ward or none, page=page_number) }}">{{ page_number }}</a>
+                  {% endif %}
+                {% else %}
+                  <span class="pagination-gap" aria-hidden="true">&hellip;</span>
+                {% endif %}
+              {% endfor %}
+              {% if pagination.has_next %}
+                <a class="pagination-button" href="{{ url_for('reports.census', species=selected_species or none, ward=selected_ward or none, page=pagination.next_num) }}" aria-label="Next page"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+              {% endif %}
+            </div>
+          </nav>
+        {% endif %}
+      {% else %}
+        <div class="inventory-empty-state report-empty-state">
+          <h3>No source records match these filters</h3>
+        </div>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="inventory-empty-state">
+      <h2>Census data is not loaded</h2>
+      <p>Load the published census dataset before generating census reports.</p>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -2,6 +2,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from app.areas import areas_blueprint
 from app.areas.forms import AreaForm
+from app.services.census import get_census_report_data
 from app.services.catalog_management import (
     CatalogEntryInUse,
     CatalogPersistenceError,
@@ -42,9 +43,12 @@ def _render_form(form, *, mode, area=None, status=200):
 
 @areas_blueprint.get("/")
 def index():
+    census_data = get_census_report_data()
     return render_template(
         "areas/index.html",
         area_records=list_areas(),
+        census_wards=census_data["ward_population"] if census_data else [],
+        census_record_count=census_data["total"] if census_data else 0,
         breadcrumbs=[{"label": "Areas"}],
     )
 
